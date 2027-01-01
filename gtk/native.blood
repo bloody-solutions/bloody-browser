@@ -3,8 +3,18 @@ namespace bloody_browser
 // All widget pointers are borrowed from the window's GTK ownership tree.
 extern service Gtk {
     fn init(argc: u64, argv: u64) = "gtk_init"
-    fn run() = "gtk_main"
-    fn quit() = "gtk_main_quit"
+    fn step(wait: i32) -> i32 = "gtk_main_iteration_do"
+    fn retain(p: u64) -> u64 = "g_object_ref"
+    fn caption(button: u64, name: std.ffi.CStr) = "gtk_button_set_label"
+    fn menu() -> u64 = "gtk_menu_new"
+    fn attach(menu: u64, widget: u64, on_detach: u64) = "gtk_menu_attach_to_widget"
+    fn item(name: std.ffi.CStr) -> u64 = "gtk_menu_item_new_with_label"
+    fn check_item(name: std.ffi.CStr) -> u64 = "gtk_check_menu_item_new_with_label"
+    fn check(item: u64, state: i32) = "gtk_check_menu_item_set_active"
+    fn separator() -> u64 = "gtk_separator_menu_item_new"
+    fn append_item(menu: u64, item: u64) = "gtk_menu_shell_append"
+    fn popup(menu: u64, widget: u64, corner: i32, anchor: i32, event: u64) = "gtk_menu_popup_at_widget"
+    @c_symbol("bb_picked") fn picked() -> std.ffi.CFn<u64>
     fn finish(code: i32) = "exit"
     fn window(kind: i32) -> u64 = "gtk_window_new"
     fn size(win: u64, width: i32, height: i32) = "gtk_window_set_default_size"

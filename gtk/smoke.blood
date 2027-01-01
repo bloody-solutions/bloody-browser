@@ -13,6 +13,14 @@ pub fn smoke_check(w: u64) -> i32 {
         if (title.to_str() ?? "") != "New Tab" { return 1 }
         let book = Gtk.get(w, c"book")
         if Gtk.count(book) != 1 { Gtk.finish(1) }
+        let id = Gtk.get(w, c"profile")
+        let url = "https://example.org/"
+        let _ = profile_choose(id, 1, url, "Test page")
+        if !profile_saved(id, url) || build_menu(w) == 0 { Gtk.finish(1) }
+        choose(w, 3)
+        if profile_url(id, "hello") != "https://www.google.com/search?q=hello" {
+            Gtk.finish(1)
+        }
         command(w, 5)
         if Gtk.count(book) != 2 || Gtk.current(book) != 1 { Gtk.finish(1) }
         if Gtk.get(w, c"home") != home || selected_view(w) != 0 { Gtk.finish(1) }

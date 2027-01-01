@@ -47,15 +47,19 @@ fn add_view(w: u64) -> u64 needs { Gtk, Web } {
     v
 }
 
+fn reload_home(w: u64) needs { Gtk, Web } {
+    let page = profile_home(Gtk.get(w, c"profile"))
+    provide { std.mem.Arena } {
+        Web.html(Gtk.get(w, c"home"), std.ffi.CStr.from_str(page) ?? c"New Tab", 0)
+    }
+}
+
 fn show_home(w: u64) needs { Gtk, Web } {
     let home = Gtk.get(w, c"home")
     if home == 0 {
         home = add_view(w)
         Gtk.set(w, c"home", home)
-        provide { std.mem.Arena } {
-            let html = std.ffi.CStr.from_str(start_page()) ?? c"New Tab"
-            Web.html(home, html, 0)
-        }
+        reload_home(w)
     }
     Gtk.raise_child(Gtk.get(w, c"stack"), home)
 }

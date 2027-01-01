@@ -38,6 +38,7 @@ fn refresh(w: u64, tab: u64, force: bool) needs { Gtk, Web } {
             if force || Gtk.focused(bar) == 0 {
                 Gtk.display(bar, std.ffi.CStr.from_str(address) ?? c"")
             }
+            update_star(w, address)
             Gtk.enable(Gtk.get(w, c"back"), back)
             Gtk.enable(Gtk.get(w, c"forward"), forward)
             Gtk.title(w, std.ffi.CStr.from_str("$name - Bloody Browser") ?? c"Bloody Browser")
@@ -80,7 +81,7 @@ fn open_tab(w: u64) needs { Gtk } {
 
 fn close_tab(w: u64) needs { Gtk, Web } {
     let book = Gtk.get(w, c"book")
-    if Gtk.count(book) < 2 { Gtk.quit(); return }
+    if Gtk.count(book) < 2 { Gtk.destroy(w); return }
     let v = selected_view(w)
     if v != 0 {
         Gtk.set(v, c"tab", 0)
