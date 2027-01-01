@@ -20,7 +20,7 @@ run: all
 	./build/bloody-browser
 
 check:
-	for file in ui/*.js; do node --check "$file" || exit 1; done
+	for file in ui/*.js; do node --check "$$file" || exit 1; done
 	node --test tests/*.test.js
 
 smoke: all
