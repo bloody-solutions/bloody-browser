@@ -20,16 +20,18 @@ class Fixture(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(b'''<!doctype html><title>Local test</title>
                 <script>
-                // WebView2 can expose the method even with messaging disabled.
-                // A disabled bridge must reject the message.
-                let exposed = !!window.webkit?.messageHandlers?.bloody;
-                if (window.chrome?.webview?.postMessage) {
-                    try {
-                        window.chrome.webview.postMessage('bridge-check');
-                        exposed = true;
-                    } catch { /* Expected when IsWebMessageEnabled is false. */ }
+                if (window.webkit?.messageHandlers?.bloody) {
+                    fetch('/unexpected-bridge');
+                } else {
+                    // The WebView2 JavaScript stub may return even when no native
+                    // receiver is listening. Exercise a real host command instead.
+                    setTimeout(() => {
+                        try {
+                            window.chrome?.webview?.postMessage('title 0 Website command');
+                        } catch { /* The runtime can also reject at the call site. */ }
+                        setTimeout(() => fetch('/ok'), 750);
+                    }, 750);
                 }
-                fetch(exposed ? '/unexpected-bridge' : '/ok');
                 </script>''')
         elif self.path in ('/ok', '/unexpected-bridge'):
             self.send_response(204)
@@ -37,6 +39,24 @@ class Fixture(BaseHTTPRequestHandler):
             self.server.result = self.path
         else:
             self.send_error(404)
+
+
+def check_window_title(pid):
+    # The normal title update must reach our WinForms window. A website command
+    # must never replace it. Check the owning PID as well as the exact title.
+    import ctypes
+    from ctypes import wintypes
+
+    api = ctypes.WinDLL('user32')
+    api.FindWindowW.restype = wintypes.HWND
+    api.FindWindowW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR]
+    api.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+    owner = wintypes.DWORD()
+    window = api.FindWindowW(None, 'Local test - Bloody Browser')
+    if window:
+        api.GetWindowThreadProcessId(window, ctypes.byref(owner))
+    if owner.value != pid:
+        raise RuntimeError('The app did not retain the expected page title')
 
 
 def main(executable):
@@ -55,6 +75,8 @@ def main(executable):
                     time.sleep(0.1)
                 if server.result != '/ok':
                     raise RuntimeError('Unexpected message handler in website view')
+                if sys.platform == 'win32':
+                    check_window_title(browser.pid)
                 print('PASS  app launch, local navigation, JavaScript and bridge isolation')
             finally:
                 browser.terminate()
