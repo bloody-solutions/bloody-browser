@@ -1,5 +1,26 @@
 namespace bloody_browser
 
+test "at capacity the star only permits removing existing bookmarks" {
+    provide { std.sys.MemFs, std.sys.Env.Test } {
+        let id = open_profile(true)
+        defer close_profile(id)
+        let p = default_profile()
+        for i in 0u64..128 {
+            p.saved.push(Bookmark { url: "https://example.org/$i", title: "Test" })
+        }
+        replace_profile(id, p)
+        let old = "https://example.org/1"
+        let new_url = "https://example.org/new"
+        assert !star_enabled(id, new_url, false)
+        assert !profile_menu(id, new_url)[0].enabled
+        let _ = profile_choose(id, 1, new_url, "Full")
+        assert !profile_saved(id, new_url)
+        assert star_enabled(id, old, profile_saved(id, old))
+        let _ = profile_choose(id, 1, old, "")
+        assert star_enabled(id, new_url, false)
+    }
+}
+
 test "search preferences affect queries only" {
     for (engine, prefix) in [
         (0u64, "https://duckduckgo.com/?q="), (1u64, "https://www.google.com/search?q="),

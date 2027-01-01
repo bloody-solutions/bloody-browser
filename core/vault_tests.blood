@@ -1,5 +1,20 @@
 namespace bloody_browser
 
+test "a concurrent writer cannot race the snapshot check" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.create_dir("/busy")?
+        let id = keep_vault(load_vault("/busy"))
+        let lock = std.sys.Fs.lock_path(profile_path("/busy"))?
+        replace_profile(id, default_profile())
+        let ok = flush_profile(id)
+        lock.release()
+        close_profile(id)
+        assert !ok
+        let exists = std.sys.Fs.exists(profile_path("/busy"))?
+        assert !exists
+    }
+}
+
 test "smoke sessions ignore saved settings and never change them" {
     provide { std.sys.MemFs, std.sys.Env.Test } {
         std.sys.Env.Test.set("HOME", "/user")

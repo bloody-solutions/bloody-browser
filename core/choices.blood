@@ -20,6 +20,14 @@ pub fn profile_saved(id: u64, url: str) -> bool {
     }) ?? false
 }
 
+pub fn star_enabled(id: u64, url: str, saved: bool) -> bool {
+    if saved { return true }
+    if url.len > 8192 || !is_web(url) { return false }
+    std.hot.try_with_box<ProfileVault, bool>(id, |v: ProfileVault| -> bool {
+        v.data.saved.len() < 128
+    }) ?? false
+}
+
 fn can_add(p: Profile, url: str) -> bool {
     p.saved.len() < 128 && url.len <= 8192 && is_web(url)
 }
@@ -28,7 +36,8 @@ pub fn profile_menu(id: u64, url: str) -> Vec<Choice> {
     let p = read_profile(id)
     let saved = saved_index(p, url) < p.saved.len()
     let label = if saved { "Remove bookmark" }
-        else if p.saved.len() == 128 { "Bookmarks full" } else { "Bookmark this page" }
+        else if p.saved.len() == 128 { "Bookmarks full" }
+        else if url.len > 8192 { "Address too long to bookmark" } else { "Bookmark this page" }
     let items = Vec.new<Choice>()
     items.push(option(1, label, saved, saved || can_add(p, url)))
     items.push(option(0, "", false, false))
