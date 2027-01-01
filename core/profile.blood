@@ -30,7 +30,7 @@ pub fn decode_profile(input: str) -> Option<Profile> {
 
 fn clean_title(text: str) -> str {
     let end = if text.len > 96 { std.text.floor_char_boundary(text, 96) } else { text.len }
-    let label = std.text.escape_term_hazards(text[0..end])
+    let label = std.text.escape_term_hazards(text[0..end].clone())
     if label.len <= 96 { return label }
     label[0..std.text.floor_char_boundary(label, 96)].clone()
 }
