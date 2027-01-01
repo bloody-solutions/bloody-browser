@@ -35,21 +35,17 @@ jobs:
           path: bloody-browser-linux-x64.tar.gz
 
   macos:
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [macos-15, macos-15-intel]
-    runs-on: ${{ matrix.runner }}
+    runs-on: macos-15-intel
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
       - run: sh macos/build.sh
       - name: Launch the app and check website isolation
         run: python3 tests/launch.py "build/Bloody Browser.app/Contents/MacOS/BloodyBrowser"
-      - run: ditto -c -k --keepParent "build/Bloody Browser.app" "bloody-browser-macos-$(uname -m).zip"
+      - run: ditto -c -k --keepParent "build/Bloody Browser.app" "bloody-browser-macos-universal.zip"
       - uses: actions/upload-artifact@v6
         with:
-          name: macos-${{ runner.arch }}
+          name: macos-universal
           path: bloody-browser-macos-*.zip
 
   windows:
