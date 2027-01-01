@@ -1,0 +1,82 @@
+namespace bloody_browser
+
+fn command(menu: Obj, title: str, action: std.ffi.CStr, key: str) needs { Cocoa } {
+    let _ = Cocoa.command(menu, native(title), .Some(Cocoa.selector(action)), native(key))
+}
+
+fn new_menu(bar: Obj, label: str) -> Obj needs { Cocoa } {
+    let item = Cocoa.command(bar, native(label), .None, native(""))
+    let menu = Cocoa.create(Cocoa.menu_class())
+    Cocoa.title(menu, native(label))
+    Cocoa.submenu(item, menu)
+    Cocoa.release(menu)
+    menu
+}
+
+fn menus(app: Obj) needs { Cocoa } {
+    let bar = Cocoa.create(Cocoa.menu_class())
+    let file = new_menu(bar, "Bloody Browser")
+    command(file, "Hide Bloody Browser", c"hide:", "h")
+    command(file, "Quit Bloody Browser", c"terminate:", "q")
+    let edit = new_menu(bar, "Edit")
+    command(edit, "Undo", c"undo:", "z")
+    command(edit, "Redo", c"redo:", "Z")
+    command(edit, "Cut", c"cut:", "x")
+    command(edit, "Copy", c"copy:", "c")
+    command(edit, "Paste", c"paste:", "v")
+    command(edit, "Select All", c"selectAll:", "a")
+    Cocoa.menu(app, bar)
+    Cocoa.release(bar)
+}
+
+fn shortcut(mut b: Browser, event: Obj) -> bool needs { Cocoa, Kit } {
+    if Cocoa.kind(event) != 10 { return false }
+    let code = Cocoa.key(event)
+    let flags = Cocoa.flags(event) & 0x1e0000u64
+    let shift = (flags & 0x20000u64) != 0
+    let mods = flags & 0x1c0000u64
+    let web = current(b)
+    if mods == 0 {
+        if code == 53 { escape(mut b) }
+        else if code == 96 { let _ = Kit.reload(web) }
+        else if (code == 36 || code == 76) && Cocoa.editor(b.ui.address) is .Some(_) {
+            submit(mut b)
+        } else { return false }
+        return true
+    }
+    if mods == 0x40000 && code == 48 {
+        cycle_tabs(mut b, shift)
+        return true
+    }
+    if mods == 0x80000 || mods == 0x100000 {
+        if code == 123 {
+            let _ = Kit.back(web)
+            return true
+        }
+        if code == 124 {
+            let _ = Kit.forward(web)
+            return true
+        }
+    }
+    if mods != 0x100000 { return false }
+    let .Some(chars) = Cocoa.characters(event) else { return false }
+    let key = plain(Cocoa.lower(chars))
+    if key == "l" { focus_bar(b.ui) }
+    else if key == "t" && shift { restore(mut b) }
+    else if key == "t" { new_tab(mut b) }
+    else if key == "w" { close_tab(mut b) }
+    else if key == "q" { b.done = true }
+    else if key == "r" { let _ = Kit.reload(web) }
+    else if key == "[" { let _ = Kit.back(web) }
+    else if key == "]" { let _ = Kit.forward(web) }
+    else if key == "-" { scale_page(web, -0.1) }
+    else if key == "=" || key == "+" { scale_page(web, 0.1) }
+    else if key == "0" { scale_page(web, 0.0) }
+    else if key == "9" {
+        let last = b.tabs.len() - 1
+        switch_tab(mut b, last)
+    } else if key.len == 1 && key.byte(0) >= '1' && key.byte(0) <= '8' {
+        switch_tab(mut b, (key.byte(0) - '1').to_u64())
+    } else { return false }
+    true
+}

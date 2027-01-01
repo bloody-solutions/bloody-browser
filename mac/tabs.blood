@@ -1,0 +1,80 @@
+namespace bloody_browser
+
+struct Tab {
+    id: u64, web: Option<Obj>, title: str, url: str
+}
+
+struct Browser {
+    ui: Controls, policy: Obj, home: Obj, tabs: Vec<Tab>, closed: Vec<str>,
+    active: u64, serial: u64, done: bool
+}
+
+fn current(b: Browser) -> Obj {
+    match b.tabs[b.active].web {
+        .Some(web) => web
+        .None => b.home
+    }
+}
+
+fn show_tab(mut b: Browser, pos: u64) needs { Cocoa } {
+    b.active = pos
+    let ui = b.ui
+    let web = current(b)
+    Cocoa.hide(web, false)
+    Cocoa.select(ui.chooser, pos.to_i64())
+    Cocoa.title(ui.win, native("${b.tabs[pos].title} - Bloody Browser"))
+    let _ = Cocoa.focus(ui.win, web)
+    Cocoa.set_text(ui.address, native(b.tabs[pos].url))
+    if b.tabs[pos].web is .None { focus_bar(ui) }
+}
+
+fn switch_tab(mut b: Browser, pos: u64) needs { Cocoa } {
+    if pos == b.active || pos >= b.tabs.len() { return }
+    Cocoa.hide(current(b), true)
+    show_tab(mut b, pos)
+}
+
+fn new_tab(mut b: Browser) needs { Cocoa } {
+    if b.tabs.len() > 0 { Cocoa.hide(current(b), true) }
+    b.serial += 1
+    let id = b.serial
+    let pos = b.tabs.len()
+    b.tabs.push(Tab { id, web: .None, title: "New Tab", url: "" })
+    Cocoa.append(b.ui.chooser, native("$id   New Tab"))
+    show_tab(mut b, pos)
+}
+
+fn close_tab(mut b: Browser) needs { Cocoa, Kit } {
+    let pos = b.active
+    if b.tabs.len() <= 1 {
+        b.done = true
+        return
+    }
+    let .Some(tab) = b.tabs.try_remove(pos) else { return }
+    if tab.web is .Some(web) {
+        Kit.stop(web)
+        Cocoa.remove(web)
+    } else {
+        Cocoa.hide(b.home, true)
+    }
+    if is_web(tab.url) {
+        if b.closed.len() >= 16 { let _ = b.closed.try_remove(0) }
+        b.closed.push(tab.url.clone())
+    }
+    Cocoa.remove_item(b.ui.chooser, pos.to_i64())
+    let next = if pos == b.tabs.len() { pos - 1 } else { pos }
+    show_tab(mut b, next)
+}
+
+fn cycle_tabs(mut b: Browser, reverse: bool) needs { Cocoa } {
+    let count = b.tabs.len()
+    let delta = if reverse { count - 1 } else { 1u64 }
+    let next = (b.active + delta) % count
+    switch_tab(mut b, next)
+}
+
+fn restore(mut b: Browser) needs { Cocoa, Kit } {
+    let .Some(url) = b.closed.try_pop() else { return }
+    new_tab(mut b)
+    navigate(mut b, url)
+}
