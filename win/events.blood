@@ -1,0 +1,83 @@
+namespace bloody_browser
+
+fn shortcut(vk: i32, in_address: bool) -> u64 needs { Win } {
+    if vk == 13 && in_address { return 6 }
+    if vk == 116 { return 3 } // F5
+    if Win.key(18) < 0 {
+        if vk == 37 { return 1 }
+        if vk == 39 { return 2 }
+        if vk == 36 { return 4 }
+        return 0
+    }
+    if Win.key(17) < 0 {
+        if vk == 76 { return 10 }
+        if vk == 84 { return 7 }
+        if vk == 87 { return 8 }
+        if vk == 82 { return 3 }
+        if vk == 9 { return if Win.key(16) < 0 { 11 } else { 9 } }
+        if vk >= 49 && vk <= 56 { return (TAB_ID + vk - 49).to_u64() }
+    }
+    0
+}
+
+fn accelerator(hwnd: u64, args: u64) needs { std.Unsafe, Win } {
+    let kind = number(args, 3)
+    if kind != 0 && kind != 2 { return }
+    let code = shortcut(number(args, 4), false)
+    if code != 0 {
+        let _ = Win.scalar(slot(args, 8), args, 1)
+        let _ = Win.post(hwnd, 0x111, code, 0)
+    }
+}
+
+// Reject unrequested popups. Transfer the COM string to the next controller
+// only after checking both the gesture and the URL.
+fn popup(hwnd: u64, s: u64, args: u64) needs { std.Unsafe, Win } {
+    let _ = Win.scalar(slot(args, 6), args, 1)
+    if number(args, 8) == 0 || word(s, COUNT) >= MAX_TABS
+        || word(s, LOADING) != 0 || word(s, QUEUED) != 0 { return }
+    let p = 0u64
+    if Win.output(slot(args, 3), args, mut p) < 0 { return }
+    if !is_web(read_wide(p)) || Win.post(hwnd, 0x111, 7, 0) == 0 {
+        Win.task_free(p)
+        return
+    }
+    put(s, QUEUED, p)
+}
+
+@c_fn("bb_event")
+pub fn bb_event(cb: u64, event_source: u64, args: u64) -> i32 {
+    provide { std.Unsafe, Win } {
+        let hwnd = word(cb, 2)
+        let s = Win.state(hwnd, -21)
+        let kind = word(cb, 1)
+        let sender = word(cb, 8)
+        if s == 0 { return 0 }
+        if kind == STARTING {
+            let url = property(args, 3)
+            if !local_document(s, url) && !is_web(url) {
+                let _ = Win.scalar(slot(args, 8), args, 1)
+                if word(s, SMOKE) == 1 { let _ = Win.post(hwnd, 0x8001, 35, 0) }
+            } else {
+                put(s, STAGE, 33)
+            }
+        } else if kind == POPUP {
+            popup(hwnd, s, args)
+        } else if kind == KEYS {
+            accelerator(hwnd, args)
+        } else {
+            for i in 0u64..word(s, COUNT) {
+                if word(s, VIEWS + i) == sender {
+                    if kind == TITLE {
+                        put(s, STAGE, 34)
+                        update_title(hwnd, s, i)
+                    }
+                    if kind == SOURCE && word(s, ACTIVE) == i { update_url(hwnd, sender) }
+                    if kind == HISTORY && word(s, ACTIVE) == i { history_buttons(hwnd, sender) }
+                    break
+                }
+            }
+        }
+        0
+    }
+}

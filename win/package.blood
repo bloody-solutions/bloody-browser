@@ -1,0 +1,23 @@
+Package {
+    name: "bloody_browser"
+    src: "."
+    entry: "bloody_browser.main"
+    toolchain: "0.0.30"
+    ffi: Ffi {
+        symbols: [
+            "@indirect", "bb_*", "LocalAlloc", "LocalFree", "GetModuleHandleW",
+            "GetEnvironmentVariableW", "LoadLibraryExW", "GetProcAddress",
+            "CoInitializeEx", "CoUninitialize", "CoTaskMemFree", "SetProcessDPIAware",
+            "RegisterClassW", "LoadCursorW", "CreateWindowExW", "DestroyWindow",
+            "GetWindowLongPtrW", "SetWindowLongPtrW", "GetClientRect", "GetDlgItem",
+            "SetWindowTextW", "GetWindowTextW", "MoveWindow", "ShowWindow", "SetFocus",
+            "GetKeyState", "PostMessageW", "SendMessageW", "PostQuitMessage",
+            "GetMessageW", "TranslateMessage", "DispatchMessageW", "DefWindowProcW",
+            "GetStockObject", "MessageBoxW", "EnableWindow", "GetCommandLineW", "SetTimer", "ExitProcess"
+        ]
+        windows: Link {
+            libs: ["kernel32", "user32", "gdi32", "ole32"]
+            ld_flags: ["-Wl,/SUBSYSTEM:WINDOWS"]
+        }
+    }
+}

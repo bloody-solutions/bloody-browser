@@ -1,0 +1,28 @@
+namespace bloody_browser
+
+fn local_html(s: u64) -> str needs { std.Unsafe } {
+    if word(s, SMOKE) == 1 { "<title>Blood smoke</title>" } else { start_page() }
+}
+
+// NavigateToString exposes about:blank as its source but WebView2 can report
+// the underlying data URI to NavigationStarting. Match the exact local bytes.
+fn local_document(s: u64, url: str) -> bool needs { std.Unsafe } {
+    if url == "about:blank" { return true }
+    if !url.starts_with("data:text/html") { return false }
+    let payload = std.enc.base64_str(local_html(s), .Standard)
+    if url.len <= payload.len || !url.ends_with(payload) { return false }
+    let n = url.len - payload.len
+    std.bytes.eq_ignore_ascii_case(url, 0, n, "data:text/html;charset=utf-8;base64,")
+        || std.bytes.eq_ignore_ascii_case(url, 0, n, "data:text/html;base64,")
+}
+
+// Keep the same title requirement if DocumentTitleChanged was coalesced.
+// Timeout codes distinguish a stalled environment (30), controller (31),
+// navigation (32), accepted document (33), or unexpected title (34).
+fn smoke_timer(hwnd: u64, s: u64, timer: u64) needs { std.Unsafe, Win } {
+    if word(s, COUNT) > 0 { update_title(hwnd, s, 0) }
+    if timer == 1 && word(s, SMOKE) == 1 {
+        put(s, SMOKE, word(s, STAGE))
+        let _ = Win.destroy(hwnd)
+    }
+}
