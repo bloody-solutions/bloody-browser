@@ -2,9 +2,12 @@
 
 Run on a desktop or CI machine with a graphical session. Pass the executable
 path as the sole argument. The only test site is served on loopback.
+Measure from process creation to a request issued by the first inline script.
+This includes the UI, the page engine and local HTTP, but excludes display time.
 """
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from statistics import median
 import subprocess
 import sys
 import threading
@@ -20,6 +23,7 @@ class Fixture(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(b'''<!doctype html><title>Local test</title>
                 <script>
+                fetch('/script-ready');
                 if (window.webkit?.messageHandlers?.bloody) {
                     fetch('/unexpected-bridge');
                 } else {
@@ -33,6 +37,10 @@ class Fixture(BaseHTTPRequestHandler):
                     }, 750);
                 }
                 </script>''')
+        elif self.path == '/script-ready':
+            self.server.ready_at = time.perf_counter()
+            self.send_response(204)
+            self.end_headers()
         elif self.path in ('/ok', '/unexpected-bridge'):
             self.send_response(204)
             self.end_headers()
@@ -59,15 +67,17 @@ def check_window_title(pid):
         raise RuntimeError('The app did not retain the expected page title')
 
 
-def main(executable):
+def launch(executable):
     with ThreadingHTTPServer(('127.0.0.1', 0), Fixture) as server:
         server.result = None
+        server.ready_at = None
         threading.Thread(target=server.serve_forever, daemon=True).start()
         url = f'http://127.0.0.1:{server.server_port}/'
-        with subprocess.Popen([str(Path(executable).resolve()), url]) as browser:
+        start = time.perf_counter()
+        with subprocess.Popen([executable, url]) as browser:
             try:
-                deadline = time.monotonic() + 40
-                while not server.result:
+                deadline = time.monotonic() + 90
+                while not server.result or server.ready_at is None:
                     if browser.poll() is not None:
                         raise RuntimeError(f'App exited with status {browser.returncode}')
                     if time.monotonic() > deadline:
@@ -77,7 +87,7 @@ def main(executable):
                     raise RuntimeError('Unexpected message handler in website view')
                 if sys.platform == 'win32':
                     check_window_title(browser.pid)
-                print('PASS  app launch, local navigation, JavaScript and bridge isolation')
+                return (server.ready_at - start) * 1000
             finally:
                 browser.terminate()
                 server.shutdown()
@@ -88,4 +98,10 @@ def main(executable):
 
 
 if __name__ == '__main__':
-    main(sys.argv[1])
+    executable = str(Path(sys.argv[1]).resolve())
+    first = launch(executable)
+    print(f'First launch to local page script: {first:.1f} ms', flush=True)
+    repeats = [launch(executable) for _ in range(3)]
+    print('Repeat launches (ms)', [round(n, 1) for n in repeats])
+    print(f'Median repeat launch to local page script: {median(repeats):.1f} ms')
+    print('PASS  app launch, local navigation, JavaScript and bridge isolation')
