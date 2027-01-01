@@ -74,3 +74,19 @@ Use Node.js 20+ for `make check`. On Linux, `make smoke` uses Python 3, Xvfb, xa
 On Windows and macOS, `python3 tests/launch.py <executable>` starts the packaged app, serves a local page and checks that website scripts run separately from browser controls. Use `python` on Windows.
 
 To benchmark new tabs on Linux, run `xvfb-run -a python3 tests/benchmark.py`. After five warm-ups, it opens a blank tab from a loaded local page and closes it 60 times. It reports the median and 95th percentile from Ctrl+T to the X11 window title change. That measures the interface response. It excludes startup, frame presentation and network time.
+
+## Linux startup compared with Chrome
+
+Run `WEBKIT_DISABLE_COMPOSITING_MODE=1 xvfb-run -a make compare` with Google Chrome installed.
+
+[CI run at 6076251](https://github.com/bloody-solutions/bloody-browser/actions/runs/53168651721/job/164645529316) used one Ubuntu 22.04 VM with an AMD EPYC 9V74.
+
+| Browser | Fresh profile | Three repeat launches (ms) | Repeat median |
+| --- | ---: | --- | ---: |
+| Bloody Browser with WebKitGTK 2.50.4 | 459.5 ms | 411.1, 427.6, 401.7 | 411.1 ms |
+| Google Chrome 159.0.8154.58 | 4821.9 ms | 311.7, 307.2, 299.5 | 307.2 ms |
+
+- Time runs from process creation to the first script request on the same local page. It excludes drawing the page.
+- Bloody Browser started sooner with a fresh profile. Chrome was 103.9 ms faster on repeat launches by median.
+- Each browser reused its own profile. Bloody Browser ran first. VM load and caches can affect this small sample.
+- Profile the gap between creating the WebKit views and starting navigation to investigate the repeat-launch cost.
