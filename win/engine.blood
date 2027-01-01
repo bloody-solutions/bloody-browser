@@ -32,7 +32,7 @@ fn attach(hwnd: u64, s: u64, ctrl: u64) -> bool needs { std.Unsafe, Win } {
     put(s, LOADING, 0)
     if !watch(hwnd, view, 7, STARTING) || !watch(hwnd, view, 44, POPUP)
         || !watch(hwnd, view, 11, SOURCE) || !watch(hwnd, view, 46, TITLE)
-        || !watch(hwnd, ctrl, 19, KEYS) { return false }
+        || !watch(hwnd, view, 13, HISTORY) || !watch(hwnd, ctrl, 19, KEYS) { return false }
     select_tab(hwnd, s, i)
     let p = word(s, QUEUED)
     if p != 0 {

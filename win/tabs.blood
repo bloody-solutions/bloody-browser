@@ -3,10 +3,11 @@ namespace bloody_browser
 fn update_title(hwnd: u64, s: u64, i: u64) needs { std.Unsafe, Win } {
     let view = word(s, VIEWS + i)
     let raw = property(view, 48)
+    let passed = word(s, SMOKE) == 1 && raw == "Blood smoke"
     let title = if raw == "" || raw == "about:blank" { "New Tab" } else { raw }
     caption(Win.item(hwnd, TAB_ID + i.to_i32()), title)
     if i == word(s, ACTIVE) { caption(hwnd, "$title - Bloody Browser") }
-    if word(s, SMOKE) == 1 && raw == "Blood smoke" {
+    if passed {
         put(s, SMOKE, 2)
         let _ = Win.post(hwnd, 0x10, 0, 0)
     }
@@ -19,6 +20,10 @@ fn update_url(hwnd: u64, view: u64) needs { std.Unsafe, Win } {
     } else {
         caption(Win.item(hwnd, 5), "")
     }
+    history_buttons(hwnd, view)
+}
+
+fn history_buttons(hwnd: u64, view: u64) needs { std.Unsafe, Win } {
     let _ = Win.enable(Win.item(hwnd, 1), number(view, 38))
     let _ = Win.enable(Win.item(hwnd, 2), number(view, 39))
 }

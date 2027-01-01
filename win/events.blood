@@ -66,6 +66,7 @@ pub fn bb_event(cb: u64, sender: u64, args: u64) -> i32 {
                 if word(s, VIEWS + i) == sender {
                     if kind == TITLE { update_title(hwnd, s, i) }
                     if kind == SOURCE && word(s, ACTIVE) == i { update_url(hwnd, sender) }
+                    if kind == HISTORY && word(s, ACTIVE) == i { history_buttons(hwnd, sender) }
                     break
                 }
             }

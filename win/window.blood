@@ -16,7 +16,10 @@ fn command(hwnd: u64, s: u64, code: u64) needs { std.Unsafe, Win } {
         let _ = show_start(s, view)
         focus_address(hwnd)
     }
-    if code == 6 { submit(hwnd, view) }
+    if code == 6 && submit(hwnd, view) {
+        let ctrl = word(s, CONTROLLERS + i)
+        let _ = Win.scalar(slot(ctrl, 12), ctrl, 0)
+    }
     if code == 8 { close_tab(hwnd, s) }
     if code == 9 { select_tab(hwnd, s, (i + 1) % n) }
     if code == 10 { focus_address(hwnd) }
@@ -30,6 +33,12 @@ fn command(hwnd: u64, s: u64, code: u64) needs { std.Unsafe, Win } {
 pub fn bb_window(hwnd: u64, msg: u32, wp: u64, lp: u64) -> u64 {
     provide { std.Unsafe, Win } {
         let s = Win.state(hwnd, -21)
+        if msg == 0x24 && lp != 0 { // WM_GETMINMAXINFO
+            let limits = std.ffi.MutPtr.from_raw<i32>(lp)
+            limits.write_at(6, 560)
+            limits.write_at(7, 320)
+            return 0
+        }
         if s == 0 { return Win.default_proc(hwnd, msg, wp, lp) }
         if msg == 0x111 { // WM_COMMAND, handle BN_CLICKED only
             if wp <= 0xFFFF { command(hwnd, s, wp) }

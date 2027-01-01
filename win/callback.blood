@@ -7,6 +7,7 @@ const STARTING: u64 = 4
 const TITLE: u64 = 5
 const KEYS: u64 = 6
 const POPUP: u64 = 7
+const HISTORY: u64 = 8
 
 // Match the exact IID from WebView2.h, split into two little-endian words.
 fn supports(kind: u64, a: u64, b: u64) -> bool {
@@ -17,6 +18,7 @@ fn supports(kind: u64, a: u64, b: u64) -> bool {
     if kind == STARTING { return a == 0x432bf36d9adbe429u64 && b == 0xe376bd1f88f8dc9du64 }
     if kind == TITLE { return a == 0x4042953ef5f2b923u64 && b == 0xd4afe118a1f3959fu64 }
     if kind == KEYS { return a == 0x41a8fa79b29c7e28u64 && b == 0xb2dc761c8165448eu64 }
+    if kind == HISTORY { return a == 0x4058efd9c79a420cu64 && b == 0x45b6ca4b8b3e9592u64 }
     kind == POPUP && a == 0x4989c81cd4c185feu64 && b == 0x5156aba73f2daf97u64
 }
 
