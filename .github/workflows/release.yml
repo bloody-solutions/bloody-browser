@@ -1,19 +1,98 @@
 name: Release
+
 on:
   push:
-    branches: [main]
-    tags: ['**']
-    paths: ['.github/workflows/release.yml']
+    tags: ['v*']
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Leave blank to rehearse. Enter vX.Y.Z on main to create a tag, then on that tag to publish.'
+        type: string
+        required: false
 
 permissions:
   contents: read
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
 
 jobs:
-  release:
-    if: github.event.deleted != true
+  version:
+    if: github.event_name == 'workflow_dispatch' || (github.event.created && !github.event.deleted && !github.event.forced)
+    uses: bloody-solutions/.github/.github/workflows/version.yml@96063b6a554ead413604462adc8f59f4b5489cd1
+    with:
+      manifests: package.blood gtk/package.blood mac/package.blood win/package.blood
+
+  # Tags created with GITHUB_TOKEN do not trigger another push workflow.
+  # Run Release again from the new tag to build and test the tagged revision.
+  tag:
+    needs: version
+    if: github.ref_type == 'branch' && inputs.tag != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Tag only a passing main commit, without moving any existing tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          [[ $GITHUB_REF == refs/heads/main && $TAG == "v$VERSION" ]]
+          repo="repos/$GITHUB_REPOSITORY"
+          [[ $(gh api "$repo/commits/main" --jq .sha) == "$GITHUB_SHA" ]]
+          gh api "$repo/actions/workflows/desktop.yml/runs?event=push&branch=main&head_sha=$GITHUB_SHA" |
+            jq -e --arg sha "$GITHUB_SHA" 'any(.workflow_runs[]; .head_sha == $sha and .conclusion == "success")'
+          gh api --method POST "$repo/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA"
+
+  desktop:
+    needs: version
+    if: github.ref_type == 'tag' || inputs.tag == ''
+    uses: ./.github/workflows/desktop.yml
+
+  assemble:
+    needs: [version, desktop]
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
-    uses: bloody-solutions/.github/.github/workflows/release.yml@96063b6a554ead413604462adc8f59f4b5489cd1
-    with:
-      profile: browser
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      PRERELEASE: ${{ needs.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: bloody-solutions/.github
+          ref: ef270d1288df45e509d7bfdde939ee10f380fdca
+          path: kit
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Require all three packages and generate SHA256SUMS
+        env:
+          PRODUCT: bloody-browser
+          MATRIX: '{"include":[{"target":"linux-x64"},{"target":"macos-arm64"},{"target":"windows-x64"}]}'
+          PUBLISH: 'false'
+        run: bash kit/release/ship.sh
+      - name: Publish once from the tested tag
+        if: github.ref_type == 'tag' && (github.event_name == 'push' || inputs.tag != '')
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CONFIRM: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          tag="v$VERSION"
+          [[ $GITHUB_REF_NAME == "$tag" && ${CONFIRM:-$tag} == "$tag" ]]
+          [[ $(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha) == "$GITHUB_SHA" ]]
+          gh api "repos/$GITHUB_REPOSITORY/contents/RELEASE.md?ref=$GITHUB_SHA" --jq .content |
+            base64 -d > ../notes.md
+          test -s ../notes.md
+          sha256sum --check SHA256SUMS
+          opts=()
+          if [[ $PRERELEASE == true ]]; then opts+=(--prerelease --latest=false); fi
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag "${opts[@]}" \
+            --title "Bloody Browser $tag" --notes-file ../notes.md -- *.tar.gz *.zip SHA256SUMS
