@@ -36,12 +36,12 @@ jobs:
           sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev xvfb xauth xdotool
       - run: make
       - run: make smoke
-      - run: make compare
       - run: tar -C build -czf bloody-browser-linux-x64.tar.gz bloody-browser
       - uses: actions/upload-artifact@v6
         with:
           name: linux-x64
           path: bloody-browser-linux-x64.tar.gz
+      - run: make compare
 
   macos:
     runs-on: macos-15
@@ -51,13 +51,12 @@ jobs:
         with:
           persist-credentials: false
       - uses: anomalyco/blood/.github/actions/setup-blood@c28f09053cb2fdabfd3bd6ee6aa8222ad3614309
-      - run: make
-      - run: make smoke
-      - run: tar -C build -czf bloody-browser-macos-arm64.tar.gz bloody-browser
+      - run: make smoke-bundle
+      - run: ditto -c -k --keepParent "build/Bloody Browser.app" bloody-browser-macos-arm64.zip
       - uses: actions/upload-artifact@v6
         with:
           name: macos-arm64
-          path: bloody-browser-macos-arm64.tar.gz
+          path: bloody-browser-macos-arm64.zip
 
   windows:
     runs-on: windows-latest
