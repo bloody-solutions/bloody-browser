@@ -43,6 +43,10 @@ build/launch: $(wildcard bench/*.blood)
 	mkdir -p build
 	cd bench && $(BLOOD) build -o ../build/launch
 
+.PHONY: profile-smoke
+profile-smoke: all build/launch
+	xvfb-run -a ./build/launch --profile-test
+
 compare: all build/launch
 	lscpu | grep 'Model name'
 	"$${CHROME_BIN:-google-chrome}" --version
@@ -62,3 +66,31 @@ bundle: build/bloody-browser
 
 clean:
 	rm -rf build
+
+# Package the binary just exercised by the native smoke test.
+VERSION := $(shell awk '/^    version:/ { gsub(/"/,"",$$2); print $$2 }' package.blood)
+PAIR := $(if $(filter win,$(PLATFORM)),windows-x64,$(if $(filter mac,$(PLATFORM)),macos-arm64,linux-x64))
+ARCHIVE := bloody-browser-v$(VERSION)-$(PAIR)
+STAGE := build/stage-$(PAIR)
+.PHONY: archive
+archive:
+	test -n "$(VERSION)"
+	grep -Fx '    version: "$(VERSION)"' $(PLATFORM)/package.blood
+	rm -rf "$(STAGE)"
+	mkdir -p "$(STAGE)"
+	cp README.md BENCHMARK.md Blood-MIT.txt "$(STAGE)/"
+	echo "$(VERSION)" > "$(STAGE)/VERSION"
+	git rev-parse HEAD > "$(STAGE)/REVISION"
+ifeq ($(PLATFORM),win)
+	cp build/BloodyBrowser.exe build/WebView2Loader.dll "$(STAGE)/"
+	powershell.exe -NoProfile -Command "Compress-Archive -Path '$(STAGE)/*' -DestinationPath 'build/$(ARCHIVE).zip' -Force"
+else
+ifeq ($(PLATFORM),mac)
+	test "$$(plutil -extract BloodyReleaseVersion raw '$(APP)/Contents/Info.plist')" = "$(VERSION)"
+	ditto "$(APP)" "$(STAGE)/Bloody Browser.app"
+	codesign --verify --strict "$(STAGE)/Bloody Browser.app"
+else
+	cp build/bloody-browser "$(STAGE)/"
+endif
+	tar -czf "build/$(ARCHIVE).tar.gz" -C "$(STAGE)" .
+endif

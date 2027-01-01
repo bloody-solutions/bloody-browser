@@ -18,14 +18,14 @@ Each browser starts with a separate empty profile. The harness then runs five re
 
 ## Blood 0.0.30 results
 
-[Linux CI on 1 January 2027](https://github.com/bloody-solutions/bloody-browser/actions/runs/53173167273/job/164659711535) ran commit `490fc1a` with Clang 21.0.0, Xvfb and Ubuntu 22.04 on one Intel Xeon Platinum 8573C VM.
+[Linux CI on 1 January 2027](https://github.com/bloody-solutions/bloody-browser/actions/runs/53181967932/job/164687526836) ran commit `2f9d522` with Clang 21.0.0, Xvfb and Ubuntu 22.04 on one AMD EPYC 9V74 VM. Bookmarks and preferences were enabled. The profiles contained no bookmarks.
 
 | Browser | Fresh (ms) | Repeat launches in order (ms) | Repeat median (ms) |
 | --- | ---: | --- | ---: |
-| Bloody Browser, WebKitGTK 2.50.4 | 227.6 | 246.2, 224.1, 226.1, 236.0, 238.2 | 236.0 |
-| Google Chrome 159.0.8154.58 | 744.8 | 337.4, 327.4, 333.3, 550.4, 367.5 | 337.4 |
+| Bloody Browser, WebKitGTK 2.50.4 | 292.8 | 238.6, 232.8, 217.6, 227.0, 233.2 | 232.8 |
+| Google Chrome 159.0.8154.58 | 757.4 | 306.7, 310.5, 307.3, 301.2, 303.2 | 306.7 |
 
-Bloody Browser took 101.4 ms less at the repeat median, about 30% less time. Chrome also took longer in the single fresh-profile pair. Both applications logged desktop service warnings under Xvfb.
+Bloody Browser took 73.9 ms less at the repeat median, about 24% less time. Chrome also took longer in the single fresh-profile pair. Both applications logged desktop service warnings under Xvfb.
 
 This workload favours a small interface and a direct URL. It says little about complex websites, idle memory, tab switching or the time until a frame is visible. Chrome offers a much broader set of browser features.
 

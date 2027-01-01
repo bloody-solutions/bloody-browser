@@ -4,19 +4,45 @@ A small desktop browser written in Blood 0.0.30. Native controls talk directly t
 
 [Builds and test runs](https://github.com/bloody-solutions/bloody-browser/actions/workflows/desktop.yml)
 
-Pick a successful run and download the archive for your platform. GitHub requires sign-in for these test builds. Extract the archive before launching. These are developer previews. The Mac app is locally signed without Apple notarisation. The Windows build is unsigned.
+Choose a successful run and download the artifact for your platform. GitHub requires sign-in for test builds. Unpack both the download and the versioned archive inside it. The Mac app is locally signed without Apple notarisation. The Windows build is unsigned.
 
-On one Linux CI runner, a local page title appeared in **236.0 ms** at the median of five repeat launches. Chrome took **337.4 ms** on the same machine. [Method, versions and all samples](BENCHMARK.md)
+On one Linux CI runner, a local page title appeared in **232.8 ms** at the median of five repeat launches. Chrome took **306.7 ms** on the same machine. [Method, versions and all samples](BENCHMARK.md)
 
 ## How it works
 
 The address bar, tabs, navigation policy, platform bindings, tests and benchmark are Blood. The start page is a static HTML document with inline styles and SVG. It makes no network requests. There is no JavaScript command bridge.
 
 - Bare domains open over HTTPS. Localhost and loopback IPs default to HTTP.
-- Search terms go to DuckDuckGo. Credentials and unsupported URL schemes are refused.
+- Searches default to DuckDuckGo. Credentials and unsupported URL schemes are refused.
 - On Linux and macOS, blank tabs share a single local page. Each visited tab gets its own view.
 - On Linux, passing a URL skips the start page entirely.
 - Windows creates a controller per tab and supports eight open tabs.
+
+## Bookmarks and preferences
+
+Select the star or press Ctrl+D to save or remove the current page. Open **Menu** with Ctrl+, to see bookmarks, newest first. Pick a bookmark to open it. Use Command on macOS.
+
+The same menu lets you choose DuckDuckGo, Google, Brave or Bing and hide the quick links or artwork on new tabs.
+
+The profile keeps up to 128 bookmarks, with a limit of 8,192 bytes per URL. It stores URLs, titles and settings as plain JSON in `profile-v1`. Sites have no access to the menu. Cookies and caches belong to the system web engine.
+
+| Platform | Profile folder |
+| --- | --- |
+| Linux | `$XDG_CONFIG_HOME/bloody-browser` or `~/.config/bloody-browser` |
+| macOS | `~/Library/Application Support/BloodyBrowser` inside the app container |
+| Windows | `%LOCALAPPDATA%\BloodyBrowser` |
+
+If the file is unreadable or has changed since launch, the app leaves it alone and warns on save. Use one instance at a time. Earlier previews stored settings separately. Save your favourite pages again in this version.
+
+## Preview 0.2.0-rc.1
+
+The public interface is the desktop application. There is no library API. Launch without arguments to open a new tab. On Linux and macOS the first argument can be a URL or a quoted search. All builds accept `--smoke` for a local launch test with a temporary bookmark profile.
+
+| Target | Build host used in CI | Engine |
+| --- | --- | --- |
+| Linux x64 | Ubuntu 22.04 x64 | WebKitGTK 4.1 |
+| macOS 15+ arm64 | macOS 15 arm64 | WKWebView |
+| Windows x64 | GitHub windows-latest x64 | WebView2 Evergreen |
 
 ## Build and run
 
@@ -62,8 +88,10 @@ Use Ctrl+L for the address bar, Ctrl+T to open a tab, Ctrl+W to close it and Ctr
 
 - `make -j2 check` on Linux runs native tests, checks file lengths, builds the benchmark and emits LLVM IR for all three platforms.
 - `make smoke` opens the actual browser and checks its local page. On Linux install Xvfb and xauth. On Windows pass `PLATFORM=win`.
+- `make profile-smoke` on Linux uses xdotool and Xvfb to save a local page, relaunch and remove it via Ctrl+D.
 - `make compare` on Linux uses Chrome, xdotool and Xvfb. See [the benchmark](BENCHMARK.md) for the workload.
+- `make archive` packages the smoke-tested build in a Git checkout. Run `make smoke-bundle` first on macOS. Pass `PLATFORM=win` on Windows.
 
 ## Preview limits
 
-This version has no bookmark manager, preferences panel, extensions, sync or installer. Platform shortcuts vary. Reopening closed tabs is currently available on macOS. Keep the system web engine updated.
+This preview has no extensions, sync or installer. Reopening closed tabs is currently available on macOS. Keep the system web engine updated.
