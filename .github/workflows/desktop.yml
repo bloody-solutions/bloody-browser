@@ -35,7 +35,11 @@ jobs:
           path: bloody-browser-linux-x64.tar.gz
 
   macos:
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
@@ -45,7 +49,7 @@ jobs:
       - run: ditto -c -k --keepParent "build/Bloody Browser.app" "bloody-browser-macos-$(uname -m).zip"
       - uses: actions/upload-artifact@v6
         with:
-          name: macos
+          name: macos-${{ runner.arch }}
           path: bloody-browser-macos-*.zip
 
   windows:
