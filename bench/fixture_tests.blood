@@ -22,6 +22,16 @@ test "a loopback request receives the uniquely titled page without caching" {
         assert text.starts_with("HTTP/1.1 200 OK\r\n")
         assert text.contains("Cache-Control: no-store")
         assert text.contains("<title>BBReady123</title>")
+
+        let again = std.sys.Net.connect(std.sys.SocketAddr.localhost(port), .None)?
+        defer std.sys.Net.close_quiet(move again)
+        std.sys.Net.send(again, "GET / HTTP/1.1\r\nHost: localhost\r\n\r\n")?
+        assert serve_one(listener, reply)?
+        let second = std.bytes.Bytes.new()
+        while second.len() < reply.len {
+            if std.sys.Net.recv(again, mut second)? == 0 { break }
+        }
+        assert second.to_str()? == reply
     }
 }
 

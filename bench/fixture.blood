@@ -20,7 +20,7 @@ fn serve_one(listener: std.os.Fd, response: str) -> bool
     defer std.sys.Net.close_quiet(move client)
     let buf = std.bytes.Bytes.new()
     // Browsers can open speculative connections. Limit both the wait and request size.
-    let deadline = std.sys.Clock.now() + 50_000_000u64
+    let deadline = std.sys.Clock.now() + 250_000_000u64
     while buf.len() < 16384 && std.sys.Clock.now() < deadline {
         if std.sys.Net.readable(client)? == 0 {
             std.sys.Clock.sleep(std.time.millis(1))
