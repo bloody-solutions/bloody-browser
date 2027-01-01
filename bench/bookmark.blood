@@ -6,7 +6,7 @@ fn toggle_bookmark(title: str, file: str, save: bool)
     needs { std.sys.Clock, std.sys.Process, std.sys.Fs, std.sys.Stdio }
     fails { std.sys.IoError } {
     let press = std.sys.command("xdotool")
-    for arg in ["search", "--onlyvisible", "--name", title, "windowfocus", "--sync",
+    for arg in ["search", "--onlyvisible", "--name", title.clone(), "windowfocus", "--sync",
                 "key", "--window", "%1", "ctrl+d"] {
         std.sys.arg(mut press, arg)
     }
