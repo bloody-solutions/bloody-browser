@@ -10,15 +10,15 @@ permissions:
 
 jobs:
   linux:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-22.04
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - run: make check
       - name: Install desktop and test dependencies
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libjson-glib-dev libgtk-3-dev xvfb xauth x11-utils libxtst6
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libjson-glib-dev libgtk-3-dev xvfb xauth x11-utils libxtst6 librsvg2-common
       - run: make -j2
       - name: Navigate local test pages in WebKitGTK
         run: make smoke
@@ -29,7 +29,7 @@ jobs:
         env:
           WEBKIT_DISABLE_COMPOSITING_MODE: "1"
       - run: tar -C build -czf bloody-browser-linux-x64.tar.gz bloody-browser ui
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: linux-x64
           path: bloody-browser-linux-x64.tar.gz
@@ -38,10 +38,12 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - run: sh macos/build.sh
+      - name: Launch the app and check website isolation
+        run: python3 tests/launch.py "build/Bloody Browser.app/Contents/MacOS/BloodyBrowser"
       - run: ditto -c -k --keepParent "build/Bloody Browser.app" "bloody-browser-macos-$(uname -m).zip"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: macos
           path: bloody-browser-macos-*.zip
@@ -50,12 +52,14 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
       - run: dotnet publish windows/BloodyBrowser.csproj -c Release -r win-x64 --self-contained false -o build
-      - uses: actions/upload-artifact@v4
+      - name: Launch the app and check website isolation
+        run: python tests/launch.py build/BloodyBrowser.exe
+      - uses: actions/upload-artifact@v6
         with:
           name: windows-x64
           path: build/
