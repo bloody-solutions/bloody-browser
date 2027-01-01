@@ -27,6 +27,7 @@ size:
 test:
 	$(BLOOD) check
 	$(BLOOD) test --engine native
+	cd bench && $(BLOOD) test --engine native
 
 ir-mac ir-win:
 	$(MAKE) PLATFORM=$(patsubst ir-%,%,$@) build/$(patsubst ir-%,%,$@)/.ready
@@ -41,7 +42,7 @@ build/launch: $(wildcard bench/*.blood)
 
 compare: all build/launch
 	lscpu | grep 'Model name'
-	google-chrome --version
+	"$${CHROME_BIN:-google-chrome}" --version
 	pkg-config --modversion webkit2gtk-4.1
 	xvfb-run -a ./build/launch
 
