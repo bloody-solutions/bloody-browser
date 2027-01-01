@@ -20,8 +20,15 @@ class Fixture(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(b'''<!doctype html><title>Local test</title>
                 <script>
-                const exposed = !!(window.webkit?.messageHandlers?.bloody ||
-                                   window.chrome?.webview?.postMessage);
+                // WebView2 can expose the method even with messaging disabled.
+                // A disabled bridge must reject the message.
+                let exposed = !!window.webkit?.messageHandlers?.bloody;
+                if (window.chrome?.webview?.postMessage) {
+                    try {
+                        window.chrome.webview.postMessage('bridge-check');
+                        exposed = true;
+                    } catch { /* Expected when IsWebMessageEnabled is false. */ }
+                }
                 fetch(exposed ? '/unexpected-bridge' : '/ok');
                 </script>''')
         elif self.path in ('/ok', '/unexpected-bridge'):
