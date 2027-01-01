@@ -1,0 +1,5 @@
+Package {
+    name: "bloody_browser"
+    src: "core"
+    toolchain: "0.0.30"
+}

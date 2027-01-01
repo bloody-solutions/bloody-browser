@@ -1,42 +1,53 @@
-CC ?= cc
-PKGS = gtk+-3.0 webkit2gtk-4.1 json-glib-1.0
-CFLAGS ?= -O2
-UI = $(patsubst ui/%,build/ui/%,$(wildcard ui/*))
+BLOOD ?= blood
+export BLOOD_CPU ?= generic
+export BLOOD_LTO ?= off
+HOST := $(shell uname -s)
+PLATFORM ?= $(if $(filter Darwin,$(HOST)),mac,$(if $(filter Linux,$(HOST)),gtk,win))
+BIN := $(if $(filter win,$(PLATFORM)),BloodyBrowser.exe,bloody-browser)
+SRC := $(wildcard core/*.blood $(PLATFORM)/*.blood)
+PKG := build/$(PLATFORM)
 
-.PHONY: all run check smoke compare
-all: build/bloody-browser $(UI)
+.PHONY: all check test size ir-mac ir-win ir-gtk smoke compare clean
+all: build/$(BIN)
 
-build/bloody-browser: linux/main.c $(wildcard linux/*.inc) Makefile
-	@mkdir -p build
-	pkg-config --atleast-version=2.40 webkit2gtk-4.1
-	$(CC) -std=c11 -Wall -Wextra $(CFLAGS) $(CPPFLAGS) $$(pkg-config --cflags $(PKGS)) $< \
-		$(LDFLAGS) -o $@ $$(pkg-config --libs $(PKGS))
+# Stage just one native backend with the same shared Blood code on each OS.
+$(PKG)/.ready: $(SRC) Makefile
+	rm -rf $(PKG)
+	mkdir -p $(PKG)
+	cp $(SRC) $(PKG)/
+	touch $@
 
-build/ui/%: ui/%
-	@mkdir -p build/ui
-	cp $< $@
+build/$(BIN): $(PKG)/.ready
+	cd $(PKG) && $(BLOOD) build -o ../$(BIN)
 
-run: all
-	./build/bloody-browser
+check: size test ir-mac ir-win ir-gtk build/launch
+size:
+	git ls-files -z | xargs -0 awk 'FNR == 101 { print FILENAME " exceeds 100 lines"; bad=1 } END { exit bad }'
 
-check:
-	for file in ui/*.js; do node --check "$$file" || exit 1; done
-	node --test tests/*.test.js
+test:
+	$(BLOOD) check
+	$(BLOOD) test --engine native
+	cd bench && $(BLOOD) test --engine native
+
+ir-gtk: TARGET = linux-x64
+ir-mac: TARGET = macos-arm64
+ir-win: TARGET = windows-x64
+ir-mac ir-win ir-gtk:
+	$(MAKE) PLATFORM=$(patsubst ir-%,%,$@) build/$(patsubst ir-%,%,$@)/.ready
+	cd build/$(patsubst ir-%,%,$@) && $(BLOOD) build --target $(TARGET) --emit ir -o check.ll
 
 smoke: all
-	xvfb-run -a python3 tests/smoke.py
+	$(if $(filter gtk,$(PLATFORM)),xvfb-run -a timeout 35s) ./build/$(BIN) --smoke
 
-# Run under one X11 display with a fresh profile for each browser.
-compare: all
-	google-chrome --version
+build/launch: $(wildcard bench/*.blood)
+	mkdir -p build
+	cd bench && $(BLOOD) build -o ../launch
+
+compare: all build/launch
+	lscpu | grep 'Model name'
+	"$${CHROME_BIN:-google-chrome}" --version
 	pkg-config --modversion webkit2gtk-4.1
-	@set -eu; \
-	profile=$$(mktemp -d); \
-	trap 'rm -rf "$$profile"' EXIT; \
-	export XDG_CONFIG_HOME="$$profile/config" XDG_DATA_HOME="$$profile/data"; \
-	export XDG_CACHE_HOME="$$profile/cache"; \
-	echo 'Bloody Browser'; \
-	python3 tests/launch.py build/bloody-browser; \
-	echo 'Google Chrome'; \
-	python3 tests/launch.py "$$(command -v google-chrome)" \
-		--user-data-dir="$$profile/chrome" --no-first-run --no-default-browser-check
+	xvfb-run -a ./build/launch
+
+clean:
+	rm -rf build

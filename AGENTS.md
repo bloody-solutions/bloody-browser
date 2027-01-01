@@ -1,12 +1,22 @@
-- Before starting work, read and follow the [Bloody Solutions guidelines](https://github.com/bloody-solutions/.github/blob/main/AGENTS.md).
-- If offline, use `AGENTS.md` from a local clone of `bloody-solutions/.github`.
+# Bloody Browser
 
-## Build and test
+Read the [Bloody Solutions guidelines](https://github.com/bloody-solutions/.github/blob/main/AGENTS.md).
+Offline, use the same file from a local clone of the org's .github repository.
 
-- Run `make check` with Node.js 20+ before committing.
-- On Linux, run `make -j2`, then `make smoke` with Xvfb.
-- On macOS, run `sh macos/build.sh`, then `python3 tests/launch.py "build/Bloody Browser.app/Contents/MacOS/BloodyBrowser"`.
-- On Windows, run `dotnet publish windows/BloodyBrowser.csproj -c Release -r win-x64 --self-contained false -o build`, then `python tests/launch.py build/BloodyBrowser.exe`.
-- On Linux, measure tab latency with `xvfb-run -a python3 tests/benchmark.py`.
-- Keep the native command bridge isolated from websites. Keep the WebKit sandbox enabled.
-- See [the build guide](README.md#build-and-run) for dependencies.
+## Working here
+
+- Use Blood 0.0.30 for the browser, platform bindings, tests and benchmarks.
+- Keep production and test files under the shared 100-line limit.
+- Keep the controls native. Never give websites a bridge to privileged commands.
+- Keep the WebKit process sandbox enabled.
+- Use the shared address policy in `core` for every submitted address.
+- Keep the offline start document free of scripts and external resources.
+- Compare launches on the same runner. Document the timer and both browser versions.
+
+## Checks
+
+- On Linux run `make -j2 check` to test the shared code and emit IR for all hosts.
+- Run `make` and `make smoke` on each target OS.
+- On Windows use Git Bash and pass `PLATFORM=win` to Make.
+- Run `make compare` on Linux with Xvfb, xdotool and Chrome.
+- See [the build guide](README.md) for native libraries and packaging.
