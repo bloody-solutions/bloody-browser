@@ -1,0 +1,26 @@
+namespace bloody_browser
+
+// Exercise the real GTK signal path, including a WebKit title notification.
+@c_fn("bb_smoke")
+pub fn smoke_check(w: u64) -> i32 {
+    provide { Gtk, Web } {
+        let ticks = Gtk.get(w, c"ticks")
+        Gtk.set(w, c"ticks", ticks + 1)
+        if ticks > 400 { Gtk.finish(1) }
+        let home = Gtk.get(w, c"home")
+        if home == 0 { Gtk.finish(1); return 0 }
+        let .Some(title) = Web.title(home) else { return 1 }
+        if (title.to_str() ?? "") != "New Tab" { return 1 }
+        let book = Gtk.get(w, c"book")
+        if Gtk.count(book) != 1 { Gtk.finish(1) }
+        command(w, 5)
+        if Gtk.count(book) != 2 || Gtk.current(book) != 1 { Gtk.finish(1) }
+        if Gtk.get(w, c"home") != home || selected_view(w) != 0 { Gtk.finish(1) }
+        command(w, 8)
+        if Gtk.current(book) != 0 { Gtk.finish(1) }
+        command(w, 6)
+        if Gtk.count(book) != 1 || selected_view(w) != 0 { Gtk.finish(1) }
+        Gtk.finish(0)
+        0
+    }
+}
