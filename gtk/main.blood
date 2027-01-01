@@ -87,6 +87,7 @@ pub fn main() -> u8 {
                 }
             }
         }
+        clear_proposal(w)
         Gtk.unref(w)
         if smoke { 1 } else { 0 }
     }

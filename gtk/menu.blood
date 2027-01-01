@@ -16,10 +16,17 @@ fn set_hint(w: u64) needs { Gtk } {
 
 fn update_star(w: u64, url: str) needs { Gtk } {
     let star = Gtk.get(w, c"star")
-    let saved = profile_saved(Gtk.get(w, c"profile"), url)
+    let profile = Gtk.get(w, c"profile")
+    let saved = profile_saved(profile, url)
     Gtk.caption(star, if saved { c"★" } else { c"☆" })
     Gtk.tooltip(star, if saved { c"Remove bookmark (Ctrl+D)" } else { c"Bookmark (Ctrl+D)" })
-    Gtk.enable(star, if is_web(url) { 1 } else { 0 })
+    Gtk.enable(star, if star_enabled(profile, url, saved) { 1 } else { 0 })
+}
+
+fn clear_proposal(w: u64) needs { Gtk } {
+    let id = Gtk.get(w, c"proposal")
+    if id != 0 { let _ = std.hot.try_box_drop<str>(id) }
+    Gtk.set(w, c"proposal", 0)
 }
 
 fn build_menu(w: u64) -> u64 needs { Gtk, Web } {
@@ -30,7 +37,11 @@ fn build_menu(w: u64) -> u64 needs { Gtk, Web } {
     let owner = Gtk.get(w, c"menu")
     Gtk.attach(popup, owner, 0)
     Gtk.set(w, c"popup", popup)
-    let choices = profile_menu(profile, current_url(w))
+    // A redirect during menu tracking must never change which URL we save.
+    clear_proposal(w)
+    let url = current_url(w)
+    let choices = profile_menu(profile, url)
+    if std.hot.try_box_new<str>(move url) is .Ok(id) { Gtk.set(w, c"proposal", id) }
     for item in choices {
         if item.action == 0 { Gtk.append_item(popup, Gtk.separator()); continue }
         provide { std.mem.Arena } {
@@ -67,5 +78,16 @@ fn choose(w: u64, action: u64) needs { Gtk, Web } {
 
 @c_fn("bb_picked")
 pub fn pick(item: u64, w: u64) {
-    provide { Gtk, Web } { choose(w, Gtk.get(item, c"action")) }
+    provide { Gtk, Web } {
+        let action = Gtk.get(item, c"action")
+        if action == 1 {
+            let id = Gtk.get(w, c"proposal")
+            let url = current_url(w)
+            let same = std.hot.try_with_box<str, bool>(id, |value: str| -> bool {
+                value == url
+            }) ?? false
+            if !same { return }
+        }
+        choose(w, action)
+    }
 }
