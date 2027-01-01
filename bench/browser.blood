@@ -1,0 +1,69 @@
+namespace launch
+
+fn browser_command(profile: str, url: str, chrome: bool) -> std.sys.Command needs { std.sys.Env } {
+    let program = if chrome {
+        std.sys.Env.var_non_empty("CHROME_BIN") ?? "google-chrome"
+    } else {
+        "./build/bloody-browser"
+    }
+    let cmd = std.sys.command(program)
+    let env: Vec<str> = [
+        "HOME=$profile", "XDG_DATA_HOME=$profile/data", "XDG_CACHE_HOME=$profile/cache",
+        "XDG_CONFIG_HOME=$profile/config", "GDK_BACKEND=x11",
+    ]
+    for key in ["DISPLAY", "XAUTHORITY", "DBUS_SESSION_BUS_ADDRESS", "LANG",
+                "PATH", "XDG_RUNTIME_DIR", "LD_LIBRARY_PATH"] {
+        if std.sys.Env.var(key) is .Some(value) { env.push("$key=$value") }
+    }
+    cmd.env = .Some(env)
+    cmd.stdout = .Null
+    cmd.stderr = .Inherit
+    std.sys.timeout(mut cmd, 35_000_000_000u64)
+    if chrome {
+        std.sys.arg(mut cmd, "--user-data-dir=$profile/user")
+        std.sys.arg(mut cmd, "--no-first-run")
+        std.sys.arg(mut cmd, "--no-default-browser-check")
+        std.sys.arg(mut cmd, "--ozone-platform=x11")
+    }
+    std.sys.arg(mut cmd, url)
+    cmd
+}
+
+fn stop(move child: std.sys.PipeChild) needs { std.sys.Process } {
+    let pid = std.sys.PipeChild.pid(child)
+    std.sys.Process.kill(pid.to_u64(), 15) ?? ()
+    let _ = std.sys.PipeChild.close_exit(move child) ?? std.sys.Exit.Unknown
+}
+
+fn measure(listener: std.os.Fd, cmd: std.sys.Command) -> u64
+    needs { std.sys.Net, std.sys.Clock, std.sys.Process } fails { std.sys.IoError } {
+    let title = "BBReady${std.sys.Clock.now()}"
+    let response = fixture(title)
+    let search = std.sys.command("xdotool")
+    std.sys.arg(mut search, "search")
+    std.sys.arg(mut search, "--onlyvisible")
+    std.sys.arg(mut search, "--name")
+    std.sys.arg(mut search, "^$title")
+    std.sys.timeout(mut search, 2_000_000_000u64)
+
+    // Clear unused connections left behind by the previous browser.
+    for _ in 0..128 {
+        let stray = std.sys.Net.accept_nonblocking(listener) ?? break
+        std.sys.Net.close_quiet(move stray)
+    }
+    let start = std.sys.Clock.now()
+    let child = std.sys.spawn_stdin(cmd)?
+    defer stop(move child)
+    let sent = false
+    while std.sys.Clock.now() - start < 30_000_000_000u64 {
+        if !sent { sent = serve_one(listener, response)? }
+        if sent {
+            let probe = std.sys.Process.run_status(search)?
+            if probe.status is .Code { code: 0 } && probe.stdout.len > 0 {
+                return std.sys.Clock.now() - start
+            }
+        }
+        std.sys.Clock.sleep(std.time.millis(1))
+    }
+    fail std.sys.io(.TimedOut, cmd.program)
+}

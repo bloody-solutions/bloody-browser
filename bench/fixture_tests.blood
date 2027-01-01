@@ -1,0 +1,32 @@
+namespace launch
+
+test "a loopback request receives the uniquely titled page without caching" {
+    provide { std.sys.Net.Live, std.sys.Clock.Live } {
+        let listener = std.sys.Net.listen(std.sys.SocketAddr.localhost(0), std.sys.ListenOptions {})?
+        defer std.sys.Net.close_quiet(move listener)
+        std.sys.Net.set_nonblocking(listener, true)?
+        let port = std.sys.Net.local_port(listener)?
+        let reply = fixture("BBReady123")
+        assert !serve_one(listener, reply)?
+
+        let client = std.sys.Net.connect(std.sys.SocketAddr.localhost(port), .None)?
+        defer std.sys.Net.close_quiet(move client)
+        std.sys.Net.send(client, "GET / HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")?
+        assert serve_one(listener, reply)?
+        let buf = std.bytes.Bytes.new()
+        while buf.len() < reply.len {
+            if std.sys.Net.recv(client, mut buf)? == 0 { break }
+        }
+        let text = buf.to_str()?
+        assert text == reply
+        assert text.starts_with("HTTP/1.1 200 OK\r\n")
+        assert text.contains("Cache-Control: no-store")
+        assert text.contains("<title>BBReady123</title>")
+    }
+}
+
+test "reported milliseconds round nanoseconds to the nearest tenth" {
+    assert ms(1_249_999) == "1.2"
+    assert ms(1_250_000) == "1.3"
+    assert ms(999_999_999) == "1000.0"
+}
