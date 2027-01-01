@@ -1,0 +1,7 @@
+Package {
+    name: "launch"
+    src: "."
+    entry: "launch.main"
+    toolchain: "0.0.30"
+    ffi: Ffi {}
+}
