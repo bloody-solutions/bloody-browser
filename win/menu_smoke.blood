@@ -1,0 +1,22 @@
+namespace bloody_browser
+
+// The smoke profile is memory-only. Exercise the real popup data without
+// opening a modal menu, visiting a site or changing the user's settings.
+fn menu_smoke(hwnd: u64, profile: u64) -> bool needs { Win } {
+    if Win.item(hwnd, 12) == 0 || Win.item(hwnd, 13) == 0 { return false }
+    let url = "https://example.org/"
+    let _ = profile_choose(profile, 1, url, "Research & development")
+    if !profile_saved(profile, url) { return false }
+    let menu = make_menu(profile, url)
+    if menu == 0 { return false }
+    let count = Win.menu_size(menu)
+    let _ = Win.drop_menu(menu)
+    if count < 8 { return false }
+    let _ = profile_choose(profile, 1, url, "")
+    if profile_saved(profile, url) { return false }
+    let before = profile_url(profile, "smoke test")
+    let _ = profile_choose(profile, 3, "", "")
+    let after = profile_url(profile, "smoke test")
+    let _ = profile_choose(profile, 2, "", "")
+    before != after && is_web(after) && profile_url(profile, "smoke test") == before
+}

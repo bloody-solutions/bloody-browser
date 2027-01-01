@@ -35,11 +35,12 @@ fn begin_webview(hwnd: u64) -> u32 needs { std.Unsafe, Win } {
     if hr >= 0 { 0 } else { 18 }
 }
 
-fn run_window(smoke: bool) -> u32 needs { std.Unsafe, Win } {
+fn run_window(smoke: bool, profile: u64) -> u32 needs { std.Unsafe, Win, std.sys.Fs } {
     let hwnd = create_window()
     if hwnd == 0 { return 11 }
     let state = Win.allocate(64, 192)
     if state == 0 { return 12 }
+    put(state, USER_PROFILE, profile)
     let _ = Win.set_state(hwnd, -21, state)
     if smoke {
         put(state, SMOKE, 1)
@@ -51,9 +52,21 @@ fn run_window(smoke: bool) -> u32 needs { std.Unsafe, Win } {
         let _ = Win.destroy(hwnd)
         return startup
     }
+    address_hint(hwnd, profile)
+    if smoke && !menu_smoke(hwnd, profile) {
+        let _ = Win.destroy(hwnd)
+        return 36
+    }
     let _ = Win.show(hwnd, 5)
     let m = Msg { hwnd: 0, id: 0, wp: 0, lp: 0, time: 0, x: 0, y: 0, extra: 0 }
     while Win.next(mut m, 0, 0, 0) > 0 {
+        if m.id == 0x8002 && m.hwnd == hwnd {
+            if !flush_profile(profile) {
+                let _ = Win.alert(hwnd, wide("Could not save your changes to disk."),
+                    wide("Bloody Browser"), 48)
+            }
+            continue
+        }
         if m.id == 0x100 || m.id == 0x104 {
             let code = shortcut(m.wp.to_i32(), m.hwnd == Win.item(hwnd, 5))
             if code != 0 {
@@ -68,11 +81,13 @@ fn run_window(smoke: bool) -> u32 needs { std.Unsafe, Win } {
 }
 
 pub fn main() {
-    provide { std.Unsafe, Win } {
+    provide { std.Unsafe, Win, std.sys.Host } {
         let _ = Win.dpi()
         let smoke = read_wide(Win.args()).ends_with(" --smoke")
         let ready = Win.init(0, 2) >= 0
-        let code = if ready { run_window(smoke) } else { 10u32 }
+        let profile = open_profile(smoke)
+        let code = if ready { run_window(smoke, profile) } else { 10u32 }
+        close_profile(profile)
         if ready { Win.uninit() }
         if code != 0 {
             if !smoke {

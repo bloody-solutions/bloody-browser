@@ -1,7 +1,7 @@
 namespace bloody_browser
 
 fn local_html(s: u64) -> str needs { std.Unsafe } {
-    if word(s, SMOKE) == 1 { "<title>Blood smoke</title>" } else { start_page() }
+    if word(s, SMOKE) == 1 { "<title>Blood smoke</title>" } else { profile_home(word(s, USER_PROFILE)) }
 }
 
 // NavigateToString exposes about:blank as its source but WebView2 can report
@@ -9,7 +9,18 @@ fn local_html(s: u64) -> str needs { std.Unsafe } {
 fn local_document(s: u64, url: str) -> bool needs { std.Unsafe } {
     if url == "about:blank" { return true }
     if !url.starts_with("data:text/html") { return false }
-    let payload = std.enc.base64_str(local_html(s), .Standard)
+    if matches_document(url, local_html(s)) { return true }
+    if word(s, SMOKE) == 1 { return false }
+    // Another tab can change the preferences before NavigationStarting or
+    // before revisiting a history entry. Only the four built-in pages qualify.
+    for i in 0u64..4 {
+        if matches_document(url, new_tab_page(i >= 2, i % 2 == 1)) { return true }
+    }
+    false
+}
+
+fn matches_document(url: str, html: str) -> bool {
+    let payload = std.enc.base64_str(html, .Standard)
     if url.len <= payload.len || !url.ends_with(payload) { return false }
     let n = url.len - payload.len
     std.bytes.eq_ignore_ascii_case(url, 0, n, "data:text/html;charset=utf-8;base64,")

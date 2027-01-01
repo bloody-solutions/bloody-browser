@@ -1,5 +1,6 @@
 Package {
     name: "bloody_browser"
+    version: "0.2.0-rc.1"
     src: "."
     entry: "bloody_browser.main"
     toolchain: "0.0.30"
@@ -13,6 +14,8 @@ Package {
             "SetWindowTextW", "GetWindowTextW", "MoveWindow", "ShowWindow", "SetFocus",
             "GetKeyState", "PostMessageW", "SendMessageW", "PostQuitMessage",
             "GetMessageW", "TranslateMessage", "DispatchMessageW", "DefWindowProcW",
+            "CreatePopupMenu", "AppendMenuW", "GetMenuItemCount", "DestroyMenu",
+            "GetWindowRect", "TrackPopupMenu",
             "GetStockObject", "MessageBoxW", "EnableWindow", "GetCommandLineW", "SetTimer", "ExitProcess"
         ]
         windows: Link {

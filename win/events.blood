@@ -10,6 +10,8 @@ fn shortcut(vk: i32, in_address: bool) -> u64 needs { Win } {
         return 0
     }
     if Win.key(17) < 0 {
+        if vk == 68 { return 13 } // Ctrl+D
+        if vk == 188 || (vk == 79 && Win.key(16) < 0) { return 12 }
         if vk == 76 { return 10 }
         if vk == 84 { return 7 }
         if vk == 87 { return 8 }

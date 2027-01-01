@@ -20,6 +20,7 @@ fn update_url(hwnd: u64, view: u64) needs { std.Unsafe, Win } {
     } else {
         caption(Win.item(hwnd, 5), "")
     }
+    refresh_star(hwnd, url)
     history_buttons(hwnd, view)
 }
 

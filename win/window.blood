@@ -16,7 +16,11 @@ fn command(hwnd: u64, s: u64, code: u64) needs { std.Unsafe, Win } {
         let _ = show_start(s, view)
         focus_address(hwnd)
     }
-    if code == 6 && submit(hwnd, view) {
+    if code == 12 || code == 13 {
+        choose_menu(hwnd, s, view, code == 13)
+        return
+    }
+    if code == 6 && submit(hwnd, view, word(s, USER_PROFILE)) {
         let ctrl = word(s, CONTROLLERS + i)
         let _ = Win.scalar(slot(ctrl, 12), ctrl, 0)
     }

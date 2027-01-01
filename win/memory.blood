@@ -9,6 +9,7 @@ const LOADING: u64 = 3
 const QUEUED: u64 = 4
 const SMOKE: u64 = 5
 const STAGE: u64 = 6
+const USER_PROFILE: u64 = 7
 const CONTROLLERS: u64 = 8
 const VIEWS: u64 = 16
 const MAX_TABS: u64 = 8
