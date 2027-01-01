@@ -6,6 +6,8 @@ A small desktop browser written in Blood 0.0.30. Native controls talk directly t
 
 Pick a successful run and download the archive for your platform. GitHub requires sign-in for these test builds. Extract the archive before launching. These are developer previews. The Mac app is locally signed without Apple notarisation. The Windows build is unsigned.
 
+On one Linux CI runner, a local page title appeared in **236.0 ms** at the median of five repeat launches. Chrome took **337.4 ms** on the same machine. [Method, versions and all samples](BENCHMARK.md)
+
 ## How it works
 
 The address bar, tabs, navigation policy, platform bindings, tests and benchmark are Blood. The start page is a static HTML document with inline styles and SVG. It makes no network requests. There is no JavaScript command bridge.
