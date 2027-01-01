@@ -1,0 +1,84 @@
+namespace bloody_browser
+
+extern service Web {
+    fn context() -> u64 = "webkit_web_context_get_default"
+    fn sandbox(ctx: u64, enabled: i32) = "webkit_web_context_set_sandbox_enabled"
+    fn protected(ctx: u64) -> i32 = "webkit_web_context_get_sandbox_enabled"
+    fn create(ctx: u64) -> u64 = "webkit_web_view_new_with_context"
+    fn load(view_: u64, url: std.ffi.CStr) = "webkit_web_view_load_uri"
+    fn html(view_: u64, data: std.ffi.CStr, base: u64) = "webkit_web_view_load_html"
+    fn title(view_: u64) -> Option<std.ffi.CStr> = "webkit_web_view_get_title"
+    fn url(view_: u64) -> Option<std.ffi.CStr> = "webkit_web_view_get_uri"
+    fn previous(view_: u64) -> i32 = "webkit_web_view_can_go_back"
+    fn next_page(view_: u64) -> i32 = "webkit_web_view_can_go_forward"
+    fn back(view_: u64) = "webkit_web_view_go_back"
+    fn forward(view_: u64) = "webkit_web_view_go_forward"
+    fn reload(view_: u64) = "webkit_web_view_reload"
+    fn stop(view_: u64) = "webkit_web_view_stop_loading"
+    fn level(view_: u64) -> f64 = "webkit_web_view_get_zoom_level"
+    fn zoom(view_: u64, factor: f64) = "webkit_web_view_set_zoom_level"
+    fn action(decision: u64) -> u64 = "webkit_navigation_policy_decision_get_navigation_action"
+    fn request(action: u64) -> u64 = "webkit_navigation_action_get_request"
+    fn uri(request: u64) -> std.ffi.CStr = "webkit_uri_request_get_uri"
+    fn ignore(decision: u64) = "webkit_policy_decision_ignore"
+}
+
+// Home has no native command bridge. All web navigations get their own site view.
+@c_fn("bb_filter")
+pub fn filter_uri(v: u64, decision: u64, kind: i32, w: u64) -> i32 {
+    provide { Gtk, Web } {
+        if kind == 2 { return 0 }
+        let url = Web.uri(Web.request(Web.action(decision))).to_str() ?? ""
+        let home = v == Gtk.get(w, c"home")
+        if kind == 0 && url == "about:blank" { return 0 }
+        let valid = kind == 0 && is_web(url)
+        if valid && !home { return 0 }
+        Web.ignore(decision)
+        if valid && home && selected_view(w) == 0 { visit(w, url) }
+        1
+    }
+}
+
+fn add_view(w: u64) -> u64 needs { Gtk, Web } {
+    let v = Web.create(Web.context())
+    let _ = Gtk.connect(v, c"decide-policy", Gtk.filter_uri().raw(), w, 0, 0)
+    Gtk.add(Gtk.get(w, c"stack"), v)
+    Gtk.show(v)
+    v
+}
+
+fn reload_home(w: u64) needs { Gtk, Web } {
+    let page = profile_home(Gtk.get(w, c"profile"))
+    provide { std.mem.Arena } {
+        Web.html(Gtk.get(w, c"home"), std.ffi.CStr.from_str(page) ?? c"New Tab", 0)
+    }
+}
+
+fn show_home(w: u64) needs { Gtk, Web } {
+    let home = Gtk.get(w, c"home")
+    if home == 0 {
+        home = add_view(w)
+        Gtk.set(w, c"home", home)
+        reload_home(w)
+    }
+    Gtk.raise_child(Gtk.get(w, c"stack"), home)
+}
+
+fn visit(w: u64, url: str) needs { Gtk, Web } {
+    if url == "" { focus_bar(w); return }
+    let tab = selected_tab(w)
+    let v = selected_view(w)
+    if v == 0 {
+        v = add_view(w)
+        Gtk.set(tab, c"view", v)
+        Gtk.set(v, c"tab", tab)
+        for signal in [c"notify::title", c"notify::uri", c"notify::is-loading"] {
+            let _ = Gtk.connect(v, signal, Gtk.changed().raw(), w, 0, 0)
+        }
+        Gtk.raise_child(Gtk.get(w, c"stack"), v)
+    }
+    Gtk.focus(v)
+    provide { std.mem.Arena } {
+        Web.load(v, std.ffi.CStr.from_str(url) ?? c"about:blank")
+    }
+}

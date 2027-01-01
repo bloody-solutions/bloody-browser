@@ -1,0 +1,96 @@
+namespace bloody_browser
+
+/// Resolve typed input once. An empty result means refuse navigation.
+pub fn resolve(input: str) -> str { resolve_with(input, 0) }
+
+fn resolve_with(input: str, engine: u64) -> str {
+    let text = std.text.trim_view(input)
+    if text.len == 0 || text.starts_with("/") || text.starts_with("~/")
+        || text.starts_with("./") || text.starts_with("../") { return "" }
+    address_destination(text, true, engine)
+}
+
+/// For engine callbacks and restored tabs. Never guess a scheme or perform a search.
+pub fn is_web(url: str) -> bool {
+    address_destination(url, false, 0) != ""
+}
+
+priv fn web_prefix(bytes: [u8]) -> u64 {
+    if bytes.len >= 8 && std.bytes.eq_ignore_ascii_case(bytes, 0, 8, "https://") { return 8 }
+    if bytes.len >= 7 && std.bytes.eq_ignore_ascii_case(bytes, 0, 7, "http://") { return 7 }
+    0
+}
+
+priv fn address_destination(text: str, guess: bool, engine: u64) -> str {
+    let start = web_prefix(text)
+    if start == 0 && !guess { return "" }
+    let end = text.len
+    let colon = text.len
+    let space = text.len
+    let dotted = false
+    for i in start..text.len {
+        let b = text.byte(i)
+        if b < 32 || b == 127 { return "" }
+        if end != text.len { continue }
+        if b == '/' || b == '?' || b == '#' {
+            end = i
+            continue
+        }
+        // Reject even empty credentials before the URL parser discards them.
+        if b == '@' || b == '\\' { return "" }
+        if b == ' ' && space == text.len { space = i }
+        if b == ':' && colon == text.len { colon = i }
+        if b == '.' && colon == text.len { dotted = true }
+    }
+    if start == 0 {
+        let host_end = if colon < end { colon } else { end }
+        let is_local = std.bytes.eq_ignore_ascii_case(text, 0, host_end, "localhost")
+        if space < end || !(dotted || is_local || text.starts_with("[")) {
+            if colon < space { return "" }
+            let result = search_prefix(engine)
+            std.url.encode_component(mut result, text)
+            return result
+        }
+    }
+    if end == start || space < end || text.byte(end - 1) == ':' { return "" }
+    canonical_address(text, start == 0) ?? ""
+}
+
+priv fn canonical_address(text: str, guess: bool) -> str fails { std.Malformed } {
+    let url = if guess { std.url.parse("https://$text")? } else { std.url.parse(text)? }
+    if url.userinfo != "" || !valid_host(url.host) { return "" }
+
+    // Reparse to preserve a loopback server's explicit :443 and drop :80.
+    if guess && loopback_host(url.host) { return std.url.parse("http://$text")?.text }
+    url.text
+}
+
+priv fn valid_host(host: str) -> bool {
+    if host.starts_with("[") { return true } // IPv6 was validated by std.url.
+    let end = if host.ends_with(".") { host.len - 1 } else { host.len }
+    if end == 0 || end > 253 { return false }
+    let size = 0u64
+    for i in 0..end {
+        let b = host.byte(i)
+        if b == '.' {
+            if size == 0 || host.byte(i - 1) == '-' { return false }
+            size = 0
+            continue
+        }
+        if !std.text.is_ascii_alnum(b) && (b != '-' || size == 0) { return false }
+        size += 1
+        if size > 63 { return false }
+    }
+    size > 0 && host.byte(end - 1) != '-'
+}
+
+priv fn loopback_host(host: str) -> bool {
+    if host == "localhost" || host == "localhost." || host == "[::1]" { return true }
+    if !host.starts_with("127.") { return false }
+    // Numeric hosts have already been converted to dotted decimal.
+    for i in 4..host.len {
+        let b = host.byte(i)
+        if b != '.' && !std.text.is_ascii_digit(b) { return false }
+    }
+    true
+}

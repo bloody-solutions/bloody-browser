@@ -1,0 +1,19 @@
+namespace bloody_browser
+
+test "the local start document has no script bridge or remote dependencies" {
+    let html = start_page()
+    assert html.contains("<title>New Tab</title>")
+    assert html.contains("default-src 'none'")
+    assert !html.contains("<script")
+    assert !html.contains(" src=")
+    assert !html.contains("<iframe")
+    // Inline SVG gradients use local fragment references.
+    for i in 0u64..(html.len - 4) {
+        if std.bytes.eq_ignore_ascii_case(html, i, i + 4, "url(") {
+            assert html.byte(i + 4) == '#'
+        }
+    }
+    assert !html.contains("@import")
+    assert html.contains("href=\"https://github.com/bloody-solutions\"")
+    assert html.contains("<svg")
+}

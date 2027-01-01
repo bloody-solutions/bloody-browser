@@ -1,0 +1,97 @@
+namespace bloody_browser
+
+@derive(Copy)
+@repr(transparent)
+struct Obj { priv raw: u64 }
+
+@derive(Copy)
+@repr(C)
+struct Rect { x: f64, y: f64, width: f64, height: f64 }
+
+@derive(Copy)
+@repr(C)
+struct Size { width: f64, height: f64 }
+
+extern service Cocoa {
+    @objc("charactersIgnoringModifiers") fn characters(event: Obj) -> Option<Obj>
+    @objc("lowercaseString") fn lower(text: Obj) -> Obj
+    @objc("timeIntervalSinceReferenceDate") fn seconds(cls: Obj) -> f64
+    @objc("setContentMinSize:") fn minimum(win: Obj, move size: Size)
+    fn exit_code(code: i32) = "exit"
+    fn push() -> Obj = "objc_autoreleasePoolPush"
+    fn pop(pool: Obj) = "objc_autoreleasePoolPop"
+    fn selector(name: std.ffi.CStr) -> Obj = "sel_registerName"
+    @objc_class("NSApplication") fn app_class() -> Obj
+    @objc_class("NSProcessInfo") fn process_class() -> Obj
+    @objc_class("NSWindow") fn window_class() -> Obj
+    @objc_class("NSString") fn string_class() -> Obj
+    @objc_class("NSDate") fn date_class() -> Obj
+    @objc_class("NSButton") fn button_class() -> Obj
+    @objc_class("NSTextField") fn field_class() -> Obj
+    @objc_class("NSPopUpButton") fn popup_class() -> Obj
+    @objc_class("NSMenu") fn menu_class() -> Obj
+    @objc_class("NSURL") fn url_class() -> Obj
+    @objc_class("NSURLRequest") fn request_class() -> Obj
+    @objc_class("WKWebView") fn web_class() -> Obj
+    @objc_class("WKWebViewConfiguration") fn configuration_class() -> Obj
+    @objc("new") fn create(cls: Obj) -> Obj
+    @objc("release") fn release(instance: Obj)
+    @objc("alloc") fn allocate(cls: Obj) -> Obj
+    @objc("processInfo") fn process(cls: Obj) -> Obj
+    @objc("arguments") fn arguments(process: Obj) -> Obj
+    @objc("count") fn count(items: Obj) -> u64
+    @objc("objectAtIndex:") fn item(items: Obj, pos: u64) -> Obj
+    @objc("stringWithUTF8String:") fn string(cls: Obj, txt: std.ffi.CStr) -> Obj
+    @objc("UTF8String") fn utf8(obj: Obj) -> Option<std.ffi.CStr>
+    @objc("sharedApplication") fn shared(cls: Obj) -> Obj
+    @objc("setActivationPolicy:") fn policy(app: Obj, policy: i64) -> bool
+    @objc("activateIgnoringOtherApps:") fn activate(app: Obj, activate: bool)
+    @objc("finishLaunching") fn launch(app: Obj)
+    @objc("initWithContentRect:styleMask:backing:defer:")
+    fn window(obj: Obj, move r: Rect, style: u64, backing: u64, later: bool) -> Obj
+    @objc("setReleasedWhenClosed:") fn auto_release(win: Obj, enabled: bool)
+    @objc("setTitle:") fn title(obj: Obj, text: Obj)
+    @objc("contentView") fn content(win: Obj) -> Obj
+    @objc("center") fn center(win: Obj)
+    @objc("makeKeyAndOrderFront:") fn show(win: Obj, sender: Obj)
+    @objc("isVisible") fn visible(win: Obj) -> bool
+    @objc("isMiniaturized") fn minimised(win: Obj) -> bool
+    @objc("isHidden") fn hidden(app: Obj) -> bool
+    @objc("makeFirstResponder:") fn focus(win: Obj, responder: Obj) -> bool
+    @objc("initWithFrame:") fn framed(obj: Obj, move r: Rect) -> Obj
+    @objc("initWithFrame:pullsDown:") fn popup(obj: Obj, move r: Rect, pull: bool) -> Obj
+    @objc("addItemWithTitle:") fn append(control: Obj, title: Obj)
+    @objc("removeItemAtIndex:") fn remove_item(control: Obj, pos: i64)
+    @objc("selectItemAtIndex:") fn select(control: Obj, pos: i64)
+    @objc("itemAtIndex:") fn menu_item(control: Obj, pos: i64) -> Obj
+    @objc("indexOfSelectedItem") fn index(control: Obj) -> i64
+    @objc("synchronizeTitleAndSelectedItem") fn sync(control: Obj)
+    @objc("setButtonType:") fn toggle(button: Obj, kind: u64)
+    @objc("setBezelStyle:") fn bezel(button: Obj, style: u64)
+    @objc("state") fn state(button: Obj) -> i64
+    @objc("setState:") fn set_state(button: Obj, value: i64)
+    @objc("setToolTip:") fn tooltip(control: Obj, title: Obj)
+    @objc("setEnabled:") fn enable(control: Obj, enabled: bool)
+    @objc("setPlaceholderString:") fn hint(obj: Obj, text: Obj)
+    @objc("setStringValue:") fn set_text(obj: Obj, text: Obj)
+    @objc("stringValue") fn text(obj: Obj) -> Obj
+    @objc("selectText:") fn highlight(obj: Obj, sender: Obj)
+    @objc("currentEditor") fn editor(obj: Obj) -> Option<Obj>
+    @objc("addSubview:") fn add(parent: Obj, child: Obj)
+    @objc("removeFromSuperview") fn remove(child: Obj)
+    @objc("setAutoresizingMask:") fn resize(child: Obj, mask: u64)
+    @objc("bounds") fn bounds(obj: Obj) -> Rect
+    @objc("setHidden:") fn hide(obj: Obj, hidden: bool)
+    @objc("dateWithTimeIntervalSinceNow:") fn until(cls: Obj, seconds: f64) -> Obj
+    @objc("nextEventMatchingMask:untilDate:inMode:dequeue:")
+    fn next(app: Obj, mask: u64, until: Obj, mode: Obj, dequeue: bool) -> Option<Obj>
+    @objc("sendEvent:") fn send(app: Obj, event: Obj)
+    @objc("updateWindows") fn refresh(app: Obj)
+    @objc("type") fn kind(event: Obj) -> u64
+    @objc("keyCode") fn key(event: Obj) -> u16
+    @objc("modifierFlags") fn flags(event: Obj) -> u64
+    @objc("addItemWithTitle:action:keyEquivalent:")
+    fn command(menu: Obj, title: Obj, selector: Option<Obj>, key: Obj) -> Obj
+    @objc("setSubmenu:") fn submenu(item: Obj, menu: Obj)
+    @objc("setMainMenu:") fn menu(app: Obj, menu: Obj)
+}

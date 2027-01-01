@@ -1,0 +1,82 @@
+namespace bloody_browser
+
+test "canonical web addresses round trip unchanged" {
+    for (input, expected) in [
+        ("  Example.Org  ", "https://example.org/"),
+        ("example.org:8080/a?b=1#c", "https://example.org:8080/a?b=1#c"),
+        ("example.org/a b", "https://example.org/a%20b"),
+        ("https://example.org/a%2Fb", "https://example.org/a%2Fb"),
+        ("münich.de/café", "https://xn--mnich-kva.de/caf%C3%A9"),
+        ("HTTP://EXAMPLE.ORG:80", "http://example.org/"),
+        ("hTtPs://intranet", "https://intranet/"),
+        ("localhost.example.org", "https://localhost.example.org/"),
+        ("127.example.com", "https://127.example.com/"),
+        ("[2001:DB8::1]", "https://[2001:db8::1]/"),
+        ("https://localhost:443", "https://localhost/"),
+        ("example.org/a/../@b", "https://example.org/@b"),
+        ("example.org?x=y", "https://example.org/?x=y"),
+    ] {
+        let url = resolve(input)
+        assert url == expected
+        assert is_web(url)
+        assert resolve(url) == url
+    }
+}
+
+test "loopback alone defaults to plain HTTP and keeps non-default ports" {
+    for (input, expected) in [
+        ("localhost", "http://localhost/"),
+        ("localhost:8080/page", "http://localhost:8080/page"),
+        ("LOCALHOST:4200", "http://localhost:4200/"),
+        ("localhost:443", "http://localhost:443/"),
+        ("localhost.:80", "http://localhost./"),
+        ("127.0.0.2:3000", "http://127.0.0.2:3000/"),
+        ("[::1]:8000", "http://[::1]:8000/"),
+        ("[0:0:0:0:0:0:0:1]", "http://[::1]/"),
+    ] {
+        assert resolve(input) == expected
+        assert !is_web(input)
+        assert is_web(expected)
+    }
+}
+
+test "search terms stay inside one UTF-8 encoded query parameter" {
+    for (input, query) in [
+        ("linux", "linux"),
+        ("#bloody", "%23bloody"),
+        ("  C++ & café? ", "C%2B%2B%20%26%20caf%C3%A9%3F"),
+        ("find example.org", "find%20example.org"),
+        ("C# basics", "C%23%20basics"),
+        ("🚲", "%F0%9F%9A%B2"),
+        ("one &q=two%20", "one%20%26q%3Dtwo%2520"),
+    ] {
+        assert resolve(input) == "https://duckduckgo.com/?q=$query"
+        assert !is_web(input)
+    }
+}
+
+test "refused input never falls back to a search" {
+    for input in [
+        "", " \t ", "example.org\nsecret", "a\0b", "https://foo bar",
+        "http://", "https:///bad", "https://a%2Fb.com", "https://a%40b.com",
+        "https://a.com:", "localhost:abc", "x.org:65536", "https://[::1",
+        "http://user:pass@example.org", "user:pass@example.org", "user@example.org",
+        "https://name@host", "127.0.0.1@evil.org", "https://@host",
+        "javascript:alert(1)", "JaVaScRiPt:alert(document.domain)", "file:///etc/hosts",
+        "/etc/hosts", "~/secret", "../file", "C:\\Users", "custom://secret.org",
+        "ftp://example.org", "data:text/html,test", "foo..bar", "999.0.0.1",
+        "https://bad-.name", "https://-bad.name", "https://bad_name.example",
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.org",
+    ] {
+        assert resolve(input) == ""
+        assert !is_web(input)
+    }
+}
+
+test "engine navigation requires an explicit HTTP or HTTPS URL" {
+    assert is_web("HtTpS://example.org/path?email=user@example.org")
+    assert !is_web("example.org")
+    assert !is_web("//example.org")
+    assert !is_web("about:blank")
+    assert !is_web("https://example.org/\n")
+}

@@ -1,0 +1,92 @@
+namespace bloody_browser
+
+fn selected_tab(w: u64) -> u64 needs { Gtk } {
+    let book = Gtk.get(w, c"book")
+    Gtk.page(book, Gtk.current(book))
+}
+
+fn selected_view(w: u64) -> u64 needs { Gtk } {
+    Gtk.get(selected_tab(w), c"view")
+}
+
+fn focus_bar(w: u64) needs { Gtk } {
+    let entry = Gtk.get(w, c"bar")
+    Gtk.focus(entry)
+    Gtk.select_all(entry, 0, -1)
+}
+
+fn refresh(w: u64, tab: u64, force: bool) needs { Gtk, Web } {
+    let v = Gtk.get(tab, c"view")
+    let name = "New Tab"
+    let address = ""
+    let back = 0i32
+    let forward = 0i32
+    if v != 0 {
+        if Web.url(v) is .Some(url) { address = url.to_str() ?? "" }
+        if Web.title(v) is .Some(t) { name = t.to_str() ?? "" } else { name = "" }
+        if name == "" { name = if address == "" { "Loading" } else { address.clone() } }
+        back = Web.previous(v)
+        forward = Web.next_page(v)
+    }
+    provide { std.mem.Arena } {
+        let label = Gtk.get(tab, c"label")
+        let title = std.ffi.CStr.from_str(name) ?? c"Page"
+        Gtk.label_text(label, title)
+        Gtk.tooltip(label, title)
+        if force || selected_tab(w) == tab {
+            let bar = Gtk.get(w, c"bar")
+            if force || Gtk.focused(bar) == 0 {
+                Gtk.display(bar, std.ffi.CStr.from_str(address) ?? c"")
+            }
+            update_star(w, address)
+            Gtk.enable(Gtk.get(w, c"back"), back)
+            Gtk.enable(Gtk.get(w, c"forward"), forward)
+            Gtk.title(w, std.ffi.CStr.from_str("$name - Bloody Browser") ?? c"Bloody Browser")
+        }
+    }
+}
+
+@c_fn("bb_notify")
+pub fn changed(v: u64, _spec: u64, w: u64) {
+    provide { Gtk, Web } {
+        let tab = Gtk.get(v, c"tab")
+        if tab != 0 { refresh(w, tab, false) }
+    }
+}
+
+@c_fn("bb_switch")
+pub fn switched(_book: u64, tab: u64, _index: u32, w: u64) {
+    provide { Gtk, Web } {
+        let v = Gtk.get(tab, c"view")
+        if v == 0 {
+            if Gtk.get(w, c"direct") == 0 { show_home(w) }
+            focus_bar(w)
+        }
+        else { Gtk.raise_child(Gtk.get(w, c"stack"), v); Gtk.focus(v) }
+        refresh(w, tab, true)
+    }
+}
+
+fn open_tab(w: u64) needs { Gtk } {
+    let book = Gtk.get(w, c"book")
+    let tab = Gtk.box_new(0, 0)
+    let label = Gtk.label(c"New Tab")
+    Gtk.width(label, 18)
+    Gtk.ellipsis(label, 3)
+    Gtk.set(tab, c"label", label)
+    Gtk.show(tab)
+    let pos = Gtk.append(book, tab, label)
+    Gtk.choose(book, pos)
+}
+
+fn close_tab(w: u64) needs { Gtk, Web } {
+    let book = Gtk.get(w, c"book")
+    if Gtk.count(book) < 2 { Gtk.destroy(w); return }
+    let v = selected_view(w)
+    if v != 0 {
+        Gtk.set(v, c"tab", 0)
+        Web.stop(v)
+        Gtk.destroy(v)
+    }
+    Gtk.close_tab(book, Gtk.current(book))
+}

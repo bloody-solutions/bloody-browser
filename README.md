@@ -1,92 +1,97 @@
 # Bloody Browser
 
-A small desktop browser for Windows, macOS and Linux. It uses the web engine on your machine and loads its interface from local files. Opening a blank tab creates a tab button and a little state. The browser only allocates a page view when you visit a site.
+A small desktop browser written in Blood 0.0.30. Native controls talk directly to WebKitGTK on Linux, WKWebView on macOS and WebView2 on Windows. The OS engine handles HTML, CSS, JavaScript and networking.
 
-[Desktop builds and test runs](https://github.com/bloody-solutions/bloody-browser/actions/workflows/desktop.yml)
+[Builds and test runs](https://github.com/bloody-solutions/bloody-browser/actions/workflows/desktop.yml)
 
-Open a successful run and download the artifact for your platform. Extract the archive and keep the app files together. These builds are for testing and require a GitHub sign-in to download.
+Choose a successful run and download the artifact for your platform. GitHub requires sign-in for test builds. Unpack both the download and the versioned archive inside it. The Mac app is locally signed without Apple notarisation. The Windows build is unsigned.
+
+On one Linux CI runner, a local page title appeared in **231.9 ms** at the median of five repeat launches. Chrome took **294.9 ms** on the same machine. [Method, versions and all samples](BENCHMARK.md)
+
+## How it works
+
+The address bar, tabs, navigation policy, platform bindings, tests and benchmark are Blood. The start page is a static HTML document with inline styles and SVG. It makes no network requests. There is no JavaScript command bridge.
+
+- Bare domains open over HTTPS. Localhost and loopback IPs default to HTTP.
+- Searches default to DuckDuckGo. Credentials and unsupported URL schemes are refused.
+- On Linux and macOS, blank tabs share a single local page. Each visited tab gets its own view.
+- On Linux, passing a URL skips the start page entirely.
+- Windows creates a controller per tab and supports eight open tabs.
+
+## Bookmarks and preferences
+
+Select the star or press Ctrl+D to save or remove the current page. Open **Menu** with Ctrl+, to see bookmarks, newest first. Pick a bookmark to open it. Use Command on macOS.
+
+The same menu lets you choose DuckDuckGo, Google, Brave or Bing and hide the quick links or artwork on new tabs.
+
+The profile keeps up to 128 bookmarks, with a limit of 8,192 bytes per URL. It stores URLs, titles and settings as plain JSON in `profile-v1`. Sites have no access to the menu. Cookies and caches belong to the system web engine.
+
+| Platform | Profile folder |
+| --- | --- |
+| Linux | `$XDG_CONFIG_HOME/bloody-browser` or `~/.config/bloody-browser` |
+| macOS | `~/Library/Application Support/BloodyBrowser` inside the app container |
+| Windows | `%LOCALAPPDATA%\BloodyBrowser` |
+
+If the file is unreadable or has changed since launch, the app leaves it alone and warns on save. Use one instance at a time. Earlier previews stored settings separately. Save your favourite pages again in this version.
+
+## Preview 0.2.0-rc.1
+
+The public interface is the desktop application. There is no library API. Launch without arguments to open a new tab. On Linux and macOS the first argument can be a URL or a quoted search. All builds accept `--smoke` for a local launch test with a temporary bookmark profile.
+
+| Target | Build host used in CI | Engine |
+| --- | --- | --- |
+| Linux x64 | Ubuntu 22.04 x64 | WebKitGTK 4.1 |
+| macOS 15+ arm64 | macOS 26 arm64 with a 15.0 deployment target | WKWebView |
+| Windows x64 | GitHub windows-latest x64 | WebView2 Evergreen |
 
 ## Build and run
 
-Run these commands from the repository root. You can pass one URL or a quoted search query to the executable.
+Install [Blood 0.0.30](https://github.com/anomalyco/blood/releases/tag/v0.0.30), Make and a compatible Clang. Run from the repository root.
 
-### Linux
+### Linux x64
 
-On recent Debian or Ubuntu with WebKitGTK 4.1 (2.40 or newer) and a working WebKit process sandbox, run
+Use a desktop with WebKitGTK 4.1 and a working WebKit process sandbox. On Ubuntu 22.04 install the dependencies below. Use Clang 16 or newer.
 
 ```sh
-sudo apt install build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev libjson-glib-dev
-make -j
-./build/bloody-browser
+sudo apt install build-essential pkg-config libwebkit2gtk-4.1-dev
+make
+./build/bloody-browser https://github.com/bloody-solutions
 ```
 
-Keep the `ui` directory beside the binary. The app uses GTK 3 and the system WebKitGTK runtime. The Linux build runs on Ubuntu 22.04 in CI. On our Ubuntu 24.04 runner, the system blocked Bubblewrap from starting WebKit. If you see a `bwrap: loopback` error, check your distribution's sandbox policy. The browser requires a working sandbox.
+### macOS 15 or later on Apple Silicon
 
-### macOS
-
-Use macOS 13 or later with Xcode Command Line Tools installed.
+Install Xcode Command Line Tools. The bundle uses the macOS app sandbox and permits outgoing connections.
 
 ```sh
-sh macos/build.sh
+MACOSX_DEPLOYMENT_TARGET=15.0 make bundle
 open "build/Bloody Browser.app"
 ```
 
-This builds one universal WKWebView app for Intel and Apple Silicon. The bundle is locally signed and has no Apple notarisation.
+### Windows x64
 
-### Windows
+Use Git Bash with GNU Make, LLVM, Visual Studio's C++ build tools, the Windows SDK, NuGet and Microsoft's WebView2 Evergreen Runtime.
 
-Use the .NET 10 SDK and the Microsoft Edge WebView2 Evergreen Runtime.
-
-```powershell
-dotnet run --project windows/BloodyBrowser.csproj -c Release
+```sh
+make PLATFORM=win
+nuget install Microsoft.Web.WebView2 -Version 1.0.3856.49 -ExcludeVersion -OutputDirectory build/deps
+cp build/deps/Microsoft.Web.WebView2/runtimes/win-x64/native/WebView2Loader.dll build/
+./build/BloodyBrowser.exe
 ```
 
-The Windows x64 build from Actions also needs the .NET 10 Desktop Runtime. Extract the entire folder before launching `BloodyBrowser.exe`.
+Keep the loader DLL beside the executable.
 
-## Getting around
+## Keyboard
 
-Start typing to search, or enter an address. Bare domains use HTTPS. Loopback addresses default to HTTP so local dev servers work. DuckDuckGo is the default search engine. Choose another in Settings.
+Use Ctrl+L for the address bar, Ctrl+T to open a tab, Ctrl+W to close it and Ctrl+R to reload. On macOS use Command for these. Ctrl+Tab and Ctrl+Shift+Tab cycle tabs on all three platforms. Alt+Left and Alt+Right navigate history. Use Option on macOS.
 
-| Action | Shortcut |
-| --- | --- |
-| Focus the address bar | Ctrl+L |
-| New tab, close tab | Ctrl+T, Ctrl+W |
-| Reopen the last closed page | Ctrl+Shift+T |
-| Next or previous tab | Ctrl+Tab, Ctrl+Shift+Tab |
-| Jump to a tab, jump to the last tab | Ctrl+1 through Ctrl+8, Ctrl+9 |
-| Go back or forward | Alt+Left, Alt+Right |
-| Reload or stop | Ctrl+R, Esc |
-| Toggle bookmark | Ctrl+D |
-| Zoom in, out or reset | Ctrl+Plus, Ctrl+Minus, Ctrl+0 |
+## Checks
 
-On a Mac use Command in place of Ctrl, except for tab cycling. Use Option for Alt.
+- `make -j2 check` on Linux runs native tests, checks file lengths, builds the benchmark and emits LLVM IR for all three platforms.
+- `make smoke` opens the actual browser and checks its local page. On Linux install Xvfb and xauth. On Windows pass `PLATFORM=win`.
+- `make profile-smoke` on Linux uses xdotool and Xvfb to save a local page, relaunch and remove it via Ctrl+D.
+- `make compare` on Linux uses Chrome, xdotool and Xvfb. See [the benchmark](BENCHMARK.md) for the workload.
+- `make archive` packages the smoke-tested build in a Git checkout. Run `make smoke-bundle` first on macOS. Pass `PLATFORM=win` on Windows.
 
-## Scope
+## Preview limits
 
-This is a developer preview. Visited tabs keep their page views until closed. Reopening a closed page loads its URL again. Bookmarks and preferences use local storage, and the system engine manages site data. There is no account, cloud sync, extension support, password manager or integrated download manager. Some sites may need permissions or pop-ups that this version blocks. Keep your platform web engine updated.
-
-Only the bundled interface has the native command bridge. Websites open in separate views. The new tab page uses local artwork, fonts and icons, with no remote suggestions or background requests from the interface.
-
-## Tests
-
-Use Node.js 20+ for `make check`. On Linux, `make smoke` uses Python 3, Xvfb, xauth, x11-utils and libXtst to navigate two local pages, go back and forward, reload, switch tabs and reopen a closed page. The test starts with a temporary profile.
-
-On Windows and macOS, `python3 tests/launch.py <executable>` starts the packaged app, serves a local page and checks that website scripts run separately from browser controls. Use `python` on Windows.
-
-To benchmark new tabs on Linux, run `xvfb-run -a python3 tests/benchmark.py`. After five warm-ups, it opens a blank tab from a loaded local page and closes it 60 times. It reports the median and 95th percentile from Ctrl+T to the X11 window title change. That measures the interface response. It excludes startup, frame presentation and network time.
-
-## Linux startup compared with Chrome
-
-Run `WEBKIT_DISABLE_COMPOSITING_MODE=1 xvfb-run -a make compare` with Google Chrome installed.
-
-[CI run at 6076251](https://github.com/bloody-solutions/bloody-browser/actions/runs/53168651721/job/164645529316) used one Ubuntu 22.04 VM with an AMD EPYC 9V74.
-
-| Browser | Fresh profile | Three repeat launches (ms) | Repeat median |
-| --- | ---: | --- | ---: |
-| Bloody Browser with WebKitGTK 2.50.4 | 459.5 ms | 411.1, 427.6, 401.7 | 411.1 ms |
-| Google Chrome 159.0.8154.58 | 4821.9 ms | 311.7, 307.2, 299.5 | 307.2 ms |
-
-- Time runs from process creation to the first script request on the same local page. It excludes drawing the page.
-- Bloody Browser started sooner with a fresh profile. Chrome was 103.9 ms faster on repeat launches by median.
-- Each browser reused its own profile. Bloody Browser ran first. VM load and caches can affect this small sample.
-- Profile the gap between creating the WebKit views and starting navigation to investigate the repeat-launch cost.
+This preview has no extensions, sync or installer. Reopening closed tabs is currently available on macOS. Keep the system web engine updated.

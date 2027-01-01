@@ -1,0 +1,84 @@
+namespace bloody_browser
+
+// All handles and pointer-sized parameters use the Win64 ABI.
+@repr(C)
+@derive(Copy)
+struct WinClass {
+    style: u32, proc_addr: u64, class_extra: i32, win_extra: i32, module: u64,
+    icon: u64, cursor: u64, brush: u64, menu: u64, name: u64
+}
+
+@repr(C)
+@derive(Copy)
+struct Rect { left: i32, top: i32, right: i32, bottom: i32 }
+
+@repr(C)
+@derive(Copy)
+struct Msg { hwnd: u64, id: u32, wp: u64, lp: u64, time: u32, x: i32, y: i32, extra: u32 }
+
+extern service Win {
+    fn args() -> u64 = "GetCommandLineW"
+    fn timer(hwnd: u64, id: u64, ms: u32, callback: u64) -> u64 = "SetTimer"
+    fn finish(code: u32) = "ExitProcess"
+    fn allocate(flags: u32, size: u64) -> u64 = "LocalAlloc"
+    fn free(addr: u64) -> u64 = "LocalFree"
+    fn module(name: u64) -> u64 = "GetModuleHandleW"
+    fn env(@ptr key: [u16], @ptr mut out: [u16], n: u32) -> u32 = "GetEnvironmentVariableW"
+    fn load_dll(@ptr name: [u16], file: u64, flags: u32) -> u64 = "LoadLibraryExW"
+    fn symbol(dll: u64, name: std.ffi.CStr) -> u64 = "GetProcAddress"
+    fn init(reserved: u64, flags: u32) -> i32 = "CoInitializeEx"
+    fn uninit() = "CoUninitialize"
+    fn task_free(p: u64) = "CoTaskMemFree"
+    fn dpi() -> i32 = "SetProcessDPIAware"
+    fn register_class(cls: WinClass) -> u16 = "RegisterClassW"
+    fn cursor(module: u64, id: u64) -> u64 = "LoadCursorW"
+    fn create(ex: u32, @ptr cls: [u16], @ptr label: [u16], style: u32,
+        x: i32, y: i32, w: i32, h: i32, owner: u64, id: u64, module: u64, data: u64) -> u64 = "CreateWindowExW"
+    fn destroy(hwnd: u64) -> i32 = "DestroyWindow"
+    fn state(hwnd: u64, index: i32) -> u64 = "GetWindowLongPtrW"
+    fn set_state(hwnd: u64, index: i32, value: u64) -> u64 = "SetWindowLongPtrW"
+    fn client(hwnd: u64, mut r: Rect) -> i32 = "GetClientRect"
+    fn item(hwnd: u64, id: i32) -> u64 = "GetDlgItem"
+    fn label(hwnd: u64, @ptr text: [u16]) -> i32 = "SetWindowTextW"
+    fn input(hwnd: u64, @ptr mut text: [u16], n: i32) -> i32 = "GetWindowTextW"
+    fn place(hwnd: u64, x: i32, y: i32, w: i32, h: i32, paint: i32) -> i32 = "MoveWindow"
+    fn show(hwnd: u64, mode: i32) -> i32 = "ShowWindow"
+    fn focus(hwnd: u64) -> u64 = "SetFocus"
+    fn key(code: i32) -> i16 = "GetKeyState"
+    fn post(hwnd: u64, msg: u32, wp: u64, lp: u64) -> i32 = "PostMessageW"
+    fn send(hwnd: u64, msg: u32, wp: u64, lp: u64) -> u64 = "SendMessageW"
+    fn quit(code: i32) = "PostQuitMessage"
+    fn next(mut m: Msg, hwnd: u64, lo: u32, hi: u32) -> i32 = "GetMessageW"
+    fn translate(m: Msg) -> i32 = "TranslateMessage"
+    fn dispatch(m: Msg) -> u64 = "DispatchMessageW"
+    fn default_proc(hwnd: u64, msg: u32, wp: u64, lp: u64) -> u64 = "DefWindowProcW"
+    fn stock(id: i32) -> u64 = "GetStockObject"
+    fn alert(hwnd: u64, @ptr msg: [u16], @ptr title: [u16], flags: u32) -> i32 = "MessageBoxW"
+    fn enable(hwnd: u64, enabled: i32) -> i32 = "EnableWindow"
+
+    fn menu() -> u64 = "CreatePopupMenu"
+    fn append(menu: u64, flags: u32, action: u64, @ptr text: [u16]) -> i32 = "AppendMenuW"
+    fn menu_size(menu: u64) -> i32 = "GetMenuItemCount"
+    fn drop_menu(menu: u64) -> i32 = "DestroyMenu"
+    fn screen_rect(hwnd: u64, mut r: Rect) -> i32 = "GetWindowRect"
+    fn track(menu: u64, flags: u32, x: i32, y: i32, reserved: i32,
+        hwnd: u64, exclude: u64) -> u32 = "TrackPopupMenu"
+
+    @c_symbol("bb_window") fn window_proc() -> std.ffi.CFn<fn(u64, u32, u64, u64) -> u64>
+    @c_symbol("bb_query") fn query() -> std.ffi.CFn<fn(u64, u64, u64) -> i32>
+    @c_symbol("bb_addref") fn addref() -> std.ffi.CFn<fn(u64) -> u32>
+    @c_symbol("bb_release") fn release() -> std.ffi.CFn<fn(u64) -> u32>
+    @c_symbol("bb_event") fn event() -> std.ffi.CFn<fn(u64, u64, u64) -> i32>
+    @c_symbol("bb_ready") fn ready() -> std.ffi.CFn<fn(u64, i32, u64) -> i32>
+
+    @indirect fn start(fp: u64, exe: u64, @ptr profile: [u16], opts: u64, handler: u64) -> i32
+    @indirect fn controller(fp: u64, obj: u64, hwnd: u64, handler: u64) -> i32
+    @indirect fn listen(fp: u64, obj: u64, handler: u64, mut token: i64) -> i32
+    @indirect fn action(fp: u64, obj: u64) -> i32
+    @indirect fn reference(fp: u64, obj: u64) -> u32
+    @indirect fn scalar(fp: u64, obj: u64, value: i32) -> i32
+    @indirect fn number(fp: u64, obj: u64, mut value: i32) -> i32
+    @indirect fn output(fp: u64, obj: u64, mut value: u64) -> i32
+    @indirect fn bounds(fp: u64, obj: u64, move r: Rect) -> i32
+    @indirect fn navigate(fp: u64, obj: u64, @ptr url: [u16]) -> i32
+}

@@ -1,0 +1,85 @@
+namespace bloody_browser
+
+@derive(Copy)
+struct Controls {
+    win: Obj, root: Obj, chooser: Obj, address: Obj, options: Obj, star: Obj,
+    back: Obj, forward: Obj, reload: Obj, go: Obj, plus: Obj, close: Obj
+}
+
+fn native(text: str) -> Obj needs { Cocoa } {
+    provide { std.mem.Arena } {
+        let c = std.ffi.CStr.from_str(text) ?? c""
+        Cocoa.string(Cocoa.string_class(), c)
+    }
+}
+
+fn plain(text: Obj) -> str needs { Cocoa } {
+    let .Some(s) = Cocoa.utf8(text) else { return "" }
+    s.to_str() ?? ""
+}
+
+fn frame(x: f64, y: f64, width: f64, height: f64) -> Rect {
+    Rect { x, y, width, height }
+}
+
+// Transfer the alloc/init reference to the parent. Top-pinned views use
+// NSViewMinYMargin (8), plus NSViewWidthSizable (2) or NSViewMinXMargin (1).
+fn attach(parent: Obj, child: Obj, mask: u64) needs { Cocoa } {
+    Cocoa.resize(child, mask)
+    Cocoa.add(parent, child)
+    Cocoa.release(child)
+}
+
+fn button(root: Obj, name: str, x: f64, y: f64, w: f64, mask: u64) -> Obj needs { Cocoa } {
+    let rect = frame(x, y, w, 30.0)
+    let btn = Cocoa.framed(Cocoa.allocate(Cocoa.button_class()), move rect)
+    Cocoa.title(btn, native(name))
+    Cocoa.bezel(btn, 1)
+    // Push-on/push-off preserves the click until the event pump consumes it.
+    Cocoa.toggle(btn, 1)
+    attach(root, btn, mask)
+    btn
+}
+
+fn controls(app: Obj, profile: u64) -> Controls needs { Cocoa } {
+    let rect = frame(0.0, 0.0, 1160.0, 760.0)
+    let win = Cocoa.window(Cocoa.allocate(Cocoa.window_class()), move rect, 15, 2, false)
+    let size = Size { width: 580.0, height: 320.0 }
+    Cocoa.minimum(win, move size)
+    Cocoa.auto_release(win, false)
+    Cocoa.title(win, native("New Tab - Bloody Browser"))
+    Cocoa.center(win)
+    let root = Cocoa.content(win)
+    let field = frame(204.0, 692.0, 842.0, 26.0)
+    let address = Cocoa.framed(Cocoa.allocate(Cocoa.field_class()), move field)
+    Cocoa.hint(address, native(profile_hint(profile)))
+    attach(root, address, 10)
+    let tabs = frame(9.0, 722.0, 853.0, 30.0)
+    let chooser = Cocoa.popup(Cocoa.allocate(Cocoa.popup_class()), move tabs, false)
+    attach(root, chooser, 10)
+    let ui = Controls {
+        win, root, chooser, address,
+        back: button(root, "Back", 7.0, 689.0, 60.0, 8),
+        forward: button(root, "Next", 67.0, 689.0, 60.0, 8),
+        reload: button(root, "Reload", 127.0, 689.0, 74.0, 8),
+        star: button(root, "☆", 1047.0, 689.0, 44.0, 9),
+        go: button(root, "Go", 1093.0, 689.0, 60.0, 9),
+        options: button(root, "Menu", 867.0, 722.0, 88.0, 9),
+        plus: button(root, "New Tab", 955.0, 722.0, 97.0, 9),
+        close: button(root, "Close Tab", 1052.0, 722.0, 101.0, 9)
+    }
+    Cocoa.tooltip(ui.options, native("Bookmarks and preferences (Command+,)"))
+    Cocoa.show(win, app)
+    ui
+}
+
+fn clicked(btn: Obj) -> bool needs { Cocoa } {
+    if Cocoa.state(btn) != 1 { return false }
+    Cocoa.set_state(btn, 0)
+    true
+}
+
+fn focus_bar(ui: Controls) needs { Cocoa } {
+    let _ = Cocoa.focus(ui.win, ui.address)
+    Cocoa.highlight(ui.address, ui.win)
+}

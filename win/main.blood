@@ -1,0 +1,100 @@
+namespace bloody_browser
+
+fn create_window() -> u64 needs { std.Unsafe, Win } {
+    let name = wide("BloodyBrowser")
+    let p = Win.allocate(64, name.len() * 2)
+    if p == 0 { return 0 }
+    let units = std.ffi.MutPtr.from_raw<u16>(p)
+    for i in 0u64..name.len() { units.write_at(i, name[i]) }
+    let cls = WinClass {
+        style: 3, proc_addr: Win.window_proc().raw(), class_extra: 0, win_extra: 0,
+        module: Win.module(0), icon: 0, cursor: Win.cursor(0, 32512), brush: 16,
+        menu: 0, name: p
+    }
+    let atom = Win.register_class(cls)
+    let _ = Win.free(p)
+    if atom == 0 { return 0 }
+    Win.create(0, name, wide("Bloody Browser"), 0x02CF0000, 60, 60,
+        1160, 760, 0, 0, cls.module, 0)
+}
+
+fn begin_webview(hwnd: u64) -> u32 needs { std.Unsafe, Win } {
+    // Limit DLL lookup to the application directory and System32.
+    let dll = Win.load_dll(wide("WebView2Loader.dll"), 0, 0xA00)
+    if dll == 0 { return 14 }
+    let fp = Win.symbol(dll, c"CreateCoreWebView2EnvironmentWithOptions")
+    if fp == 0 { return 15 }
+    let buf16: [u16; 4096] = [0u16; 4096]
+    let n = Win.env(wide("LOCALAPPDATA"), mut buf16, 4096)
+    if n == 0 || n >= 4096 { return 16 }
+    let root = std.utf16.utf16_to_utf8_lossy(buf16[0..n.to_u64()])
+    let cb = callback(hwnd, ENV_READY)
+    if cb == 0 { return 17 }
+    let hr = Win.start(fp, 0, wide("$root\\BloodyBrowser\\WebView2"), 0, cb)
+    drop_callback(cb)
+    if hr >= 0 { 0 } else { 18 }
+}
+
+fn run_window(smoke: bool, profile: u64) -> u32 needs { std.Unsafe, Win, std.sys.Fs } {
+    let hwnd = create_window()
+    if hwnd == 0 { return 11 }
+    let state = Win.allocate(64, 192)
+    if state == 0 { return 12 }
+    put(state, USER_PROFILE, profile)
+    let _ = Win.set_state(hwnd, -21, state)
+    if smoke {
+        put(state, SMOKE, 1)
+        put(state, STAGE, 30)
+        if Win.timer(hwnd, 1, 90000, 0) == 0 || Win.timer(hwnd, 2, 500, 0) == 0 { return 13 }
+    }
+    let startup = if toolbar(hwnd) { begin_webview(hwnd) } else { 19u32 }
+    if startup != 0 {
+        let _ = Win.destroy(hwnd)
+        return startup
+    }
+    address_hint(hwnd, profile)
+    if smoke && !menu_smoke(hwnd, profile) {
+        let _ = Win.destroy(hwnd)
+        return 36
+    }
+    let _ = Win.show(hwnd, 5)
+    let m = Msg { hwnd: 0, id: 0, wp: 0, lp: 0, time: 0, x: 0, y: 0, extra: 0 }
+    while Win.next(mut m, 0, 0, 0) > 0 {
+        if m.id == 0x8002 && m.hwnd == hwnd {
+            if !flush_profile(profile) {
+                let _ = Win.alert(hwnd, wide("Could not save your changes to disk."),
+                    wide("Bloody Browser"), 48)
+            }
+            continue
+        }
+        if m.id == 0x100 || m.id == 0x104 {
+            let code = shortcut(m.wp.to_i32(), m.hwnd == Win.item(hwnd, 5))
+            if code != 0 {
+                let _ = Win.post(hwnd, 0x111, code, 0)
+                continue
+            }
+        }
+        let _ = Win.translate(m)
+        let _ = Win.dispatch(m)
+    }
+    if m.id == 0x12 { m.wp.to_u32() } else { 20 }
+}
+
+pub fn main() {
+    provide { std.Unsafe, Win, std.sys.Host } {
+        let _ = Win.dpi()
+        let smoke = read_wide(Win.args()).ends_with(" --smoke")
+        let ready = Win.init(0, 2) >= 0
+        let profile = open_profile(smoke)
+        let code = if ready { run_window(smoke, profile) } else { 10u32 }
+        close_profile(profile)
+        if ready { Win.uninit() }
+        if code != 0 {
+            if !smoke {
+                let _ = Win.alert(0, wide("Error $code. Check WebView2Loader.dll and the Evergreen Runtime."),
+                    wide("Bloody Browser"), 16)
+            }
+            Win.finish(code)
+        }
+    }
+}

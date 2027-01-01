@@ -1,0 +1,68 @@
+namespace bloody_browser
+
+// Win32 treats '&' as an access key and tabs as shortcut separators.
+fn menu_label(label: str) -> str {
+    let clean = std.text.replace(label, "\t", " ")
+    std.text.replace(clean, "&", "&&")
+}
+
+fn make_menu(profile: u64, url: str) -> u64 needs { Win } {
+    let menu = Win.menu()
+    if menu == 0 { return 0 }
+    let items = profile_menu(profile, url)
+    for row in items {
+        let flags = if row.checked { 8u32 } else { 0u32 }
+        if !row.enabled { flags += 1 }
+        if row.action == 0 { flags = 0x800 }
+        if Win.append(menu, flags, row.action, wide(menu_label(row.label))) == 0 {
+            let _ = Win.drop_menu(menu)
+            return 0
+        }
+    }
+    menu
+}
+
+fn popup_choice(hwnd: u64, profile: u64, url: str) -> u64 needs { Win } {
+    let r = Rect { left: 0, top: 0, right: 0, bottom: 0 }
+    if Win.screen_rect(Win.item(hwnd, 12), mut r) == 0 { return 0 }
+    let menu = make_menu(profile, url)
+    if menu == 0 { return 0 }
+    // Return the chosen ID directly, keeping menu actions out of WM_COMMAND.
+    let action = Win.track(menu, 0x18A, r.right, r.bottom, 0, hwnd, 0)
+    let _ = Win.drop_menu(menu)
+    action.to_u64()
+}
+
+fn choose_menu(hwnd: u64, s: u64, view: u64, toggle: bool) needs { std.Unsafe, Win } {
+    let profile = word(s, USER_PROFILE)
+    let url = property(view, 4)
+    let title = property(view, 48)
+    let action = if toggle { 1u64 } else { popup_choice(hwnd, profile, url) }
+
+    // TrackPopupMenu pumps messages. The window or active view may have changed.
+    if action == 0 || Win.state(hwnd, -21) != s || word(s, COUNT) == 0 { return }
+    if word(s, VIEWS + word(s, ACTIVE)) != view || property(view, 4) != url { return }
+    if action == 1 && !is_web(url) { return }
+    let dest = profile_choose(profile, action, url, title)
+    // Save from the app loop, outside the native callback.
+    let _ = Win.post(hwnd, 0x8002, 0, 0)
+    if action == 1 { refresh_star(hwnd, url) }
+    if action >= 2 && action <= 5 { address_hint(hwnd, profile) }
+    if (action == 6 || action == 7) && title == "New Tab" && url == "about:blank" {
+        let _ = show_start(s, view)
+    }
+    if is_web(dest) && load_address(view, dest) {
+        let ctrl = word(s, CONTROLLERS + word(s, ACTIVE))
+        let _ = Win.scalar(slot(ctrl, 12), ctrl, 0)
+    }
+}
+
+fn refresh_star(hwnd: u64, url: str) needs { std.Unsafe, Win } {
+    let s = Win.state(hwnd, -21)
+    if s == 0 { return }
+    let star = Win.item(hwnd, 13)
+    let profile = word(s, USER_PROFILE)
+    let saved = profile_saved(profile, url)
+    caption(star, if saved { "★" } else { "☆" })
+    let _ = Win.enable(star, if star_enabled(profile, url, saved) { 1 } else { 0 })
+}

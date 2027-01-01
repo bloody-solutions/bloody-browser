@@ -1,0 +1,66 @@
+namespace bloody_browser
+
+// WebKit holds the delegate weakly. The app owns it until the event loop returns.
+extern service Policy {
+    @objc_class("NSObject") fn object_class() -> Obj
+    @objc("request") fn request(action: Obj) -> Obj
+    @objc("targetFrame") fn frame(action: Obj) -> Option<Obj>
+    @objc("isMainFrame") fn primary(frame: Obj) -> bool
+    fn subclass(parent: Obj, name: std.ffi.CStr, extra: u64) -> Obj = "objc_allocateClassPair"
+    fn method(cls: Obj, sel: Obj, imp: u64, enc: std.ffi.CStr) -> bool = "class_addMethod"
+    fn register(cls: Obj) = "objc_registerClassPair"
+    @c_symbol("bloody_navigation_policy")
+    fn callback() -> std.ffi.CFn<fn(u64, u64, u64, u64, u64) -> ()>
+}
+
+extern service Decision {
+    @indirect fn invoke(address: u64, block: u64, value: i64)
+}
+
+fn make_policy() -> Obj needs { Cocoa, Policy } {
+    let cls = Policy.subclass(Policy.object_class(), c"BloodyBrowserNavigation", 0)
+    let sel = Cocoa.selector(c"webView:decidePolicyForNavigationAction:decisionHandler:")
+    let added = Policy.method(cls, sel, Policy.callback().raw(), c"v@:@@@?")
+    if !added { Cocoa.exit_code(1) }
+    Policy.register(cls)
+    Cocoa.create(cls)
+}
+
+// A retained marker belongs only to the shared start page. A clicked shortcut
+// replaces it with the requested URL until the next event-loop iteration.
+fn pending_key() -> Obj needs { Cocoa } {
+    Cocoa.selector(c"bloodyStartNavigation")
+}
+
+fn poll_home(mut b: Browser) needs { Cocoa, Kit } {
+    let .Some(target) = Kit.pending(b.home, pending_key()) else { return }
+    let url = plain(target)
+    if url == "" { return }
+    Kit.note(b.home, pending_key(), native(""), 1)
+    if b.tabs[b.active].web is .None { navigate(mut b, url) }
+}
+
+fn allowed(web: Obj, action: Obj) -> bool needs { Cocoa, Kit, Policy } {
+    let .Some(frame) = Policy.frame(action) else { return false }
+    if !Policy.primary(frame) { return true }
+    let url = location(Policy.request(action))
+    // WebKit uses about:blank for the bundled start document.
+    if url == "about:blank" { return true }
+    if !is_web(url) { return false }
+    if Kit.pending(web, pending_key()) is .Some(_) {
+        Kit.note(web, pending_key(), native(url), 1)
+        return false
+    }
+    true
+}
+
+@c_fn("bloody_navigation_policy")
+pub fn decide(_this: u64, _sel: u64, web: u64, action: u64, block: u64) {
+    provide { std.Unsafe, Cocoa, Kit, Policy, Decision } {
+        // Darwin's 64-bit Block ABI places invoke after isa and two 32-bit words.
+        // Consume this nonescaping callback exactly once, synchronously on the main thread.
+        let invoke = std.ffi.Ptr.from_raw<u64>(block).read_at(2)
+        let decision: i64 = if allowed(Obj { raw: web }, Obj { raw: action }) { 1 } else { 0 }
+        Decision.invoke(invoke, block, decision)
+    }
+}

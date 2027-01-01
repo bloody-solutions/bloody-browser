@@ -1,0 +1,82 @@
+namespace bloody_browser
+
+fn argument() -> str needs { Cocoa } {
+    let args = Cocoa.arguments(Cocoa.process(Cocoa.process_class()))
+    if Cocoa.count(args) < 2 { return "" }
+    plain(Cocoa.item(args, 1))
+}
+
+fn event_loop(app: Obj, mut b: Browser, smoke: bool) needs { Cocoa, Kit, Popup, std.sys.Fs } {
+    let mode = native("kCFRunLoopDefaultMode")
+    let deadline = Cocoa.seconds(Cocoa.date_class()) + 20.0
+    let next_refresh = 0.0
+    while true {
+        let pool = Cocoa.push()
+        defer Cocoa.pop(pool)
+        let until = Cocoa.until(Cocoa.date_class(), 0.1)
+        let event = Cocoa.next(app, std.u64.MAX, until, mode, true)
+        if b.tabs[b.active].web is .None { poll_home(mut b) }
+        if event is .Some(e) {
+            if !shortcut(mut b, e) { Cocoa.send(app, e) }
+            buttons(mut b)
+            if !flush_profile(b.profile) {
+                Cocoa.title(b.ui.options, native("Unsaved"))
+                Cocoa.tooltip(b.ui.options, native("Profile changed or unavailable. Changes are temporary."))
+            }
+        }
+        // Throttle title/URL copies during trackpad and mouse-motion bursts.
+        let now = Cocoa.seconds(Cocoa.date_class())
+        if now >= next_refresh {
+            update_location(mut b)
+            next_refresh = now + 0.075
+        }
+        Cocoa.refresh(app)
+        if smoke {
+            if page_title(b.home) == "Blood smoke" { return }
+            if now >= deadline { Cocoa.exit_code(1) }
+        }
+        let win = b.ui.win
+        if b.done || (!Cocoa.visible(win) && !Cocoa.minimised(win) && !Cocoa.hidden(app)) {
+            if smoke { Cocoa.exit_code(1) }
+            return
+        }
+    }
+}
+
+fn start(app: Obj, delegate: Obj, input: str)
+    needs { Cocoa, Kit, Popup, std.sys.Fs, std.sys.Env } {
+    let smoke = input == "--smoke"
+    let profile = open_profile(smoke)
+    defer close_profile(profile)
+    if smoke { smoke_options(profile) }
+    let ui = controls(app, profile)
+    let home = make_web(ui.root, delegate)
+    Kit.note(home, pending_key(), native(""), 1)
+    let html = if smoke { "<title>Blood smoke</title>" } else { profile_home(profile) }
+    let _ = Kit.html(home, native(html), .None)
+    let b = Browser {
+        ui, profile, policy: delegate, home, tabs: Vec.new<Tab>(), closed: Vec.new<str>(),
+        active: 0, serial: 0, done: false
+    }
+    new_tab(mut b)
+    if !smoke && input != "" { navigate(mut b, profile_url(profile, input)) }
+    Cocoa.activate(app, true)
+    event_loop(app, mut b, smoke)
+    Cocoa.release(ui.win)
+}
+
+pub fn main() {
+    // Root the exported callback in the native build as well as the symbol table.
+    if false { decide(0, 0, 0, 0, 0) }
+    provide { Cocoa, Kit, Policy, Popup, std.sys.Host } {
+        let pool = Cocoa.push()
+        defer Cocoa.pop(pool)
+        let app = Cocoa.shared(Cocoa.app_class())
+        let _ = Cocoa.policy(app, 0)
+        menus(app)
+        Cocoa.launch(app)
+        let delegate = make_policy()
+        start(app, delegate, argument())
+        Cocoa.release(delegate)
+    }
+}

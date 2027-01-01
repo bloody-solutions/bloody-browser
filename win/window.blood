@@ -1,0 +1,77 @@
+namespace bloody_browser
+
+fn command(hwnd: u64, s: u64, code: u64) needs { std.Unsafe, Win } {
+    if code == 7 {
+        if !new_tab(hwnd, s) { let _ = Win.post(hwnd, 0x8001, 22, 0) }
+        return
+    }
+    let n = word(s, COUNT)
+    if n == 0 { return }
+    let i = word(s, ACTIVE)
+    let view = word(s, VIEWS + i)
+    if code == 1 { let _ = Win.action(slot(view, 40), view) }
+    if code == 2 { let _ = Win.action(slot(view, 41), view) }
+    if code == 3 { let _ = Win.action(slot(view, 31), view) }
+    if code == 4 {
+        let _ = show_start(s, view)
+        focus_address(hwnd)
+    }
+    if code == 12 || code == 13 {
+        choose_menu(hwnd, s, view, code == 13)
+        return
+    }
+    if code == 6 && submit(hwnd, view, word(s, USER_PROFILE)) {
+        let ctrl = word(s, CONTROLLERS + i)
+        let _ = Win.scalar(slot(ctrl, 12), ctrl, 0)
+    }
+    if code == 8 { close_tab(hwnd, s) }
+    if code == 9 { select_tab(hwnd, s, (i + 1) % n) }
+    if code == 10 { focus_address(hwnd) }
+    if code == 11 { select_tab(hwnd, s, (i + n - 1) % n) }
+    if code >= TAB_ID.to_u64() && code < TAB_ID.to_u64() + MAX_TABS {
+        select_tab(hwnd, s, code - TAB_ID.to_u64())
+    }
+}
+
+@c_fn("bb_window")
+pub fn bb_window(hwnd: u64, msg: u32, wp: u64, lp: u64) -> u64 {
+    provide { std.Unsafe, Win } {
+        let s = Win.state(hwnd, -21)
+        if msg == 0x24 && lp != 0 { // WM_GETMINMAXINFO
+            let limits = std.ffi.MutPtr.from_raw<i32>(lp)
+            limits.write_at(6, 560)
+            limits.write_at(7, 320)
+            return 0
+        }
+        if s == 0 { return Win.default_proc(hwnd, msg, wp, lp) }
+        if msg == 0x111 { // WM_COMMAND, handle BN_CLICKED only
+            if wp <= 0xFFFF { command(hwnd, s, wp) }
+            return 0
+        }
+        if msg == 5 {
+            layout(hwnd, s)
+            return 0
+        }
+        if msg == 3 {
+            if word(s, COUNT) > 0 {
+                let ctrl = word(s, CONTROLLERS + word(s, ACTIVE))
+                let _ = Win.action(slot(ctrl, 23), ctrl)
+            }
+            return 0
+        }
+        if msg == 0x113 && word(s, SMOKE) == 1 {
+            smoke_timer(hwnd, s, wp)
+            return 0
+        }
+        if msg == 0x8001 {
+            put(s, SMOKE, wp)
+            let _ = Win.destroy(hwnd)
+            return 0
+        }
+        if msg == 2 {
+            shutdown(hwnd, s)
+            return 0
+        }
+        Win.default_proc(hwnd, msg, wp, lp)
+    }
+}

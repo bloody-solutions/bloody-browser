@@ -1,0 +1,74 @@
+namespace launch
+
+pub fn main() {
+    provide { std.sys.Host, std.os.Libc } {
+        try {
+            let args = std.os.args()
+            compare(!args.is_empty() && args[0] == "--profile-test")?
+        } catch {
+            std.sys.IoError { kind, path } => {
+                std.sys.Stdio.eprintln("Launch benchmark failed on $path (${kind.message()})")
+                std.sys.Process.exit(1)
+            },
+        }
+    }
+}
+
+fn temp_root() -> str needs { std.os.Libc } fails { std.sys.IoError } {
+    try {
+        std.os.temp_dir("/tmp", "bloody-launch")?
+    } catch {
+        std.os.Errno { code } => fail std.sys.io_of(code, "/tmp"),
+    }
+}
+
+fn compare(profile_test: bool) needs {
+    std.sys.Net, std.sys.Env, std.sys.Clock, std.sys.Stdio,
+    std.sys.Process, std.sys.Fs, std.os.Libc
+} fails { std.sys.IoError } {
+    let root = temp_root()?
+    defer { std.sys.Fs.remove_tree(root) ?? () }
+    std.sys.Fs.create_dir_mode("$root/bloody", 448)?
+    std.sys.Fs.create_dir_mode("$root/chrome", 448)?
+    let listener = std.sys.Net.listen(std.sys.SocketAddr.localhost(0), std.sys.ListenOptions {})?
+    defer std.sys.Net.close_quiet(move listener)
+    std.sys.Net.set_nonblocking(listener, true)?
+    let port = std.sys.Net.local_port(listener)?
+    let url = "http://127.0.0.1:$port/"
+    let bloody = browser_command("$root/bloody", url, false)
+    if profile_test {
+        let file = "$root/bloody/config/bloody-browser/profile-v1"
+        let _ = launch_once(listener, bloody, file, true)?
+        let _ = launch_once(listener, bloody, file, false)?
+        std.sys.Stdio.write_out("Bookmark saved, reloaded and removed across two launches.\n")?
+        return
+    }
+    let chrome = browser_command("$root/chrome", url, true)
+    let b: Vec<u64> = Vec.new()
+    let c: Vec<u64> = Vec.new()
+    std.sys.Stdio.write_out("Process spawn to visible X11 window title at $url (ms)\n")?
+
+    // Alternate which browser runs first in each pair.
+    for i in 0u64..6 {
+        let phase = if i == 0 { "fresh" } else { "repeat $i" }
+        for j in 0u64..2 {
+            if (i + j) % 2 == 0 {
+                let elapsed = launch_once(listener, bloody, "", false)?
+                std.sys.Stdio.write_out("Bloody Browser  $phase  ${ms(elapsed)}\n")?
+                if i > 0 { b.push(elapsed) }
+            } else {
+                let elapsed = launch_once(listener, chrome, "", false)?
+                std.sys.Stdio.write_out("Chrome          $phase  ${ms(elapsed)}\n")?
+                if i > 0 { c.push(elapsed) }
+            }
+        }
+    }
+    b.sort_by_key { x => x }
+    c.sort_by_key { x => x }
+    std.sys.Stdio.write_out("Repeat medians (ms)   Bloody Browser ${ms(b[2])}   Chrome ${ms(c[2])}\n")?
+}
+
+fn ms(ns: u64) -> str {
+    let tenths = (ns + 50000) / 100000
+    "${tenths / 10}.${tenths % 10}"
+}

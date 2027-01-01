@@ -1,0 +1,93 @@
+namespace bloody_browser
+
+fn current_url(w: u64) -> str needs { Gtk, Web } {
+    let v = selected_view(w)
+    if v == 0 { return "" }
+    let .Some(u) = Web.url(v) else { return "" }
+    u.to_str() ?? ""
+}
+
+fn set_hint(w: u64) needs { Gtk } {
+    let hint = profile_hint(Gtk.get(w, c"profile"))
+    provide { std.mem.Arena } {
+        Gtk.hint(Gtk.get(w, c"bar"), std.ffi.CStr.from_str(hint) ?? c"Search or enter an address")
+    }
+}
+
+fn update_star(w: u64, url: str) needs { Gtk } {
+    let star = Gtk.get(w, c"star")
+    let profile = Gtk.get(w, c"profile")
+    let saved = profile_saved(profile, url)
+    Gtk.caption(star, if saved { c"★" } else { c"☆" })
+    Gtk.tooltip(star, if saved { c"Remove bookmark (Ctrl+D)" } else { c"Bookmark (Ctrl+D)" })
+    Gtk.enable(star, if star_enabled(profile, url, saved) { 1 } else { 0 })
+}
+
+fn clear_proposal(w: u64) needs { Gtk } {
+    let id = Gtk.get(w, c"proposal")
+    if id != 0 { let _ = std.hot.try_box_drop<str>(id) }
+    Gtk.set(w, c"proposal", 0)
+}
+
+fn build_menu(w: u64) -> u64 needs { Gtk, Web } {
+    let profile = Gtk.get(w, c"profile")
+    let old = Gtk.get(w, c"popup")
+    if old != 0 { Gtk.destroy(old) }
+    let popup = Gtk.menu()
+    let owner = Gtk.get(w, c"menu")
+    Gtk.attach(popup, owner, 0)
+    Gtk.set(w, c"popup", popup)
+    // A redirect during menu tracking must never change which URL we save.
+    clear_proposal(w)
+    let url = current_url(w)
+    let choices = profile_menu(profile, url)
+    if std.hot.try_box_new<str>(move url) is .Ok(id) { Gtk.set(w, c"proposal", id) }
+    for item in choices {
+        if item.action == 0 { Gtk.append_item(popup, Gtk.separator()); continue }
+        provide { std.mem.Arena } {
+            let name = std.ffi.CStr.from_str(item.label) ?? c"Bookmark"
+            let row = if item.action <= 7 { Gtk.check_item(name) } else { Gtk.item(name) }
+            if item.checked && item.action <= 7 { Gtk.check(row, 1) }
+            if !item.enabled { Gtk.enable(row, 0) }
+            Gtk.set(row, c"action", item.action)
+            let _ = Gtk.connect(row, c"activate", Gtk.picked().raw(), w, 0, 0)
+            Gtk.append_item(popup, row)
+        }
+    }
+    Gtk.show(popup)
+    popup
+}
+
+fn choose(w: u64, action: u64) needs { Gtk, Web } {
+    let url = current_url(w)
+    let v = selected_view(w)
+    let title = ""
+    if v != 0 {
+        if Web.title(v) is .Some(t) { title = t.to_str() ?? "" }
+    }
+    let profile = Gtk.get(w, c"profile")
+    let dest = profile_choose(profile, action, url, title)
+    if dest != "" { visit(w, dest); return }
+    if action == 1 { update_star(w, url) }
+    if action >= 2 && action <= 5 { set_hint(w) }
+    if (action == 6 || action == 7) && Gtk.get(w, c"home") != 0 {
+        reload_home(w)
+    }
+    Gtk.set(w, c"edited", 1)
+}
+
+@c_fn("bb_picked")
+pub fn pick(item: u64, w: u64) {
+    provide { Gtk, Web } {
+        let action = Gtk.get(item, c"action")
+        if action == 1 {
+            let id = Gtk.get(w, c"proposal")
+            let url = current_url(w)
+            let same = std.hot.try_with_box<str, bool>(id, |value: str| -> bool {
+                value == url
+            }) ?? false
+            if !same { return }
+        }
+        choose(w, action)
+    }
+}
