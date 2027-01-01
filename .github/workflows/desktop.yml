@@ -47,14 +47,17 @@ jobs:
       - run: make compare
 
   macos:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 12
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "15.0"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
       - uses: anomalyco/blood/.github/actions/setup-blood@c28f09053cb2fdabfd3bd6ee6aa8222ad3614309
       - run: make smoke-bundle
+      - run: xcrun vtool -show-build build/bloody-browser | grep -E 'minos 15\.0(\.0)?$'
       - run: make archive
       - uses: actions/upload-artifact@v6
         with:
