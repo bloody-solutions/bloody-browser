@@ -34,7 +34,7 @@ fn place(hwnd: u64, id: i32, x: i32, y: i32, width: i32) needs { Win } {
 fn layout(hwnd: u64, s: u64) needs { std.Unsafe, Win } {
     let r = Rect { left: 0, top: TOP, right: 0, bottom: 0 }
     if Win.client(hwnd, mut r) == 0 || r.right <= 0 || r.bottom <= TOP { return }
-    let width = r.right.max(412)
+    let width = if r.right < 412 { 412 } else { r.right }
     place(hwnd, 1, 6, 40, 54)
     place(hwnd, 2, 62, 40, 70)
     place(hwnd, 3, 134, 40, 62)
@@ -44,7 +44,8 @@ fn layout(hwnd: u64, s: u64) needs { std.Unsafe, Win } {
     place(hwnd, 7, width - 126, 5, 36)
     place(hwnd, 8, width - 88, 5, 82)
     let n = word(s, COUNT)
-    let size = ((width - 140) / n.to_i32().max(1)).min(210)
+    let space = (width - 140) / (if n == 0 { 1 } else { n.to_i32() })
+    let size = if space < 210 { space } else { 210 }
     for i in 0u64..n {
         place(hwnd, TAB_ID + i.to_i32(), 6 + i.to_i32() * size, 5, size - 2)
     }

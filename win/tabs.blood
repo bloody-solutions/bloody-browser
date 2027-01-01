@@ -71,7 +71,7 @@ fn close_tab(hwnd: u64, s: u64) needs { std.Unsafe, Win } {
         put(s, VIEWS + j, word(s, VIEWS + j + 1))
     }
     put(s, COUNT, n - 1)
-    select_tab(hwnd, s, i.min(n - 2))
+    select_tab(hwnd, s, if i < n - 1 { i } else { n - 2 })
 }
 
 fn shutdown(hwnd: u64, s: u64) needs { std.Unsafe, Win } {
