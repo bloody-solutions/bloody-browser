@@ -7,7 +7,7 @@ BIN := $(if $(filter win,$(PLATFORM)),BloodyBrowser.exe,bloody-browser)
 SRC := $(wildcard core/*.blood $(PLATFORM)/*.blood)
 PKG := build/$(PLATFORM)
 
-.PHONY: all check test size ir-mac ir-win ir-gtk smoke compare clean
+.PHONY: all check test size ir-mac ir-win ir-gtk smoke compare bundle smoke-bundle clean
 all: build/$(BIN)
 
 # Stage just one native backend with the same shared Blood code on each OS.
@@ -41,13 +41,24 @@ smoke: all
 
 build/launch: $(wildcard bench/*.blood)
 	mkdir -p build
-	cd bench && $(BLOOD) build -o ../launch
+	cd bench && $(BLOOD) build -o ../build/launch
 
 compare: all build/launch
 	lscpu | grep 'Model name'
 	"$${CHROME_BIN:-google-chrome}" --version
 	pkg-config --modversion webkit2gtk-4.1
 	xvfb-run -a ./build/launch
+
+smoke-bundle: bundle
+	"$(APP)/Contents/MacOS/BloodyBrowser" --smoke
+
+APP := build/Bloody Browser.app
+bundle: build/bloody-browser
+	mkdir -p "$(APP)/Contents/MacOS"
+	cp mac/Info.plist "$(APP)/Contents/"
+	cp $< "$(APP)/Contents/MacOS/BloodyBrowser"
+	codesign --force --sign - --entitlements mac/Browser.entitlements "$(APP)"
+	codesign --verify --strict "$(APP)"
 
 clean:
 	rm -rf build

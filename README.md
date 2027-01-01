@@ -4,7 +4,7 @@ A small desktop browser written in Blood 0.0.30. Native controls talk directly t
 
 [Builds and test runs](https://github.com/bloody-solutions/bloody-browser/actions/workflows/desktop.yml)
 
-Pick a successful run and download the archive for your platform. GitHub requires sign-in for these test builds. Extract the archive before launching. The executables are unsigned developer previews.
+Pick a successful run and download the archive for your platform. GitHub requires sign-in for these test builds. Extract the archive before launching. These are developer previews. The Mac app is locally signed without Apple notarisation. The Windows build is unsigned.
 
 ## How it works
 
@@ -32,11 +32,11 @@ make
 
 ### macOS 15 or later on Apple Silicon
 
-Install Xcode Command Line Tools. The executable opens its own AppKit window.
+Install Xcode Command Line Tools. The bundle uses the macOS app sandbox and permits outgoing connections.
 
 ```sh
-make
-./build/bloody-browser
+make bundle
+open "build/Bloody Browser.app"
 ```
 
 ### Windows x64
