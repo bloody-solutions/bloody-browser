@@ -80,11 +80,10 @@ fn toggle_saved(mut b: Browser) needs { Cocoa, Kit } {
 
 fn show_star(b: Browser) needs { Cocoa } {
     let url = b.tabs[b.active].url
-    let valid = is_web(url)
-    let saved = valid && profile_saved(b.profile, url)
+    let saved = profile_saved(b.profile, url)
     let glyph = if saved { "★" } else { "☆" }
     let hint = if saved { "Remove bookmark" } else { "Bookmark this page" }
-    Cocoa.enable(b.ui.star, valid)
+    Cocoa.enable(b.ui.star, star_enabled(b.profile, url, saved))
     Cocoa.title(b.ui.star, native(glyph))
     Cocoa.tooltip(b.ui.star, native("$hint (Command+D)"))
 }
