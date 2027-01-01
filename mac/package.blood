@@ -1,0 +1,38 @@
+Package {
+    name: "bloody_browser"
+    src: "."
+    entry: "bloody_browser.main"
+    toolchain: "0.0.30"
+    ffi: Ffi {
+        symbols: [
+            "@indirect", "NSApplication", "NSButton", "NSDate", "NSMenu", "NSObject",
+            "NSPopUpButton", "NSProcessInfo", "NSString", "NSTextField", "NSURL",
+            "NSURLRequest", "NSWindow", "URL", "URLWithString:", "UTF8String", "WKWebView",
+            "WKWebViewConfiguration", "absoluteString", "activateIgnoringOtherApps:",
+            "addItemWithTitle:", "addItemWithTitle:action:keyEquivalent:", "addSubview:",
+            "alloc", "arguments", "bloody_navigation_policy", "bounds", "center",
+            "charactersIgnoringModifiers", "class_addMethod", "contentView", "count",
+            "currentEditor", "dateWithTimeIntervalSinceNow:", "exit", "finishLaunching",
+            "goBack", "goForward", "indexOfSelectedItem",
+            "initWithContentRect:styleMask:backing:defer:", "initWithFrame:",
+            "initWithFrame:configuration:", "initWithFrame:pullsDown:", "isHidden", "isLoading",
+            "isMainFrame", "isMiniaturized", "isVisible", "itemAtIndex:", "keyCode",
+            "loadHTMLString:baseURL:", "loadRequest:", "lowercaseString", "makeFirstResponder:",
+            "makeKeyAndOrderFront:", "modifierFlags", "new",
+            "nextEventMatchingMask:untilDate:inMode:dequeue:", "objc_allocateClassPair",
+            "objc_autoreleasePoolPop", "objc_autoreleasePoolPush", "objc_getAssociatedObject",
+            "objc_registerClassPair", "objc_setAssociatedObject", "objectAtIndex:", "pageZoom",
+            "processInfo", "release", "reload", "removeFromSuperview", "removeItemAtIndex:",
+            "request", "requestWithURL:", "sel_registerName", "selectItemAtIndex:",
+            "selectText:", "sendEvent:", "setActivationPolicy:",
+            "setAllowsBackForwardNavigationGestures:", "setAutoresizingMask:", "setBezelStyle:",
+            "setButtonType:", "setContentMinSize:", "setHidden:", "setMainMenu:",
+            "setNavigationDelegate:", "setPageZoom:", "setPlaceholderString:",
+            "setReleasedWhenClosed:", "setState:", "setStringValue:", "setSubmenu:",
+            "setTitle:", "sharedApplication", "state", "stopLoading", "stringValue",
+            "stringWithUTF8String:", "synchronizeTitleAndSelectedItem", "targetFrame",
+            "timeIntervalSinceReferenceDate", "title", "type", "updateWindows",
+        ]
+        macos: Link { frameworks: ["Foundation", "AppKit", "WebKit"], libs: ["objc"] }
+    }
+}

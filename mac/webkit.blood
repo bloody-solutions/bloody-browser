@@ -1,0 +1,50 @@
+namespace bloody_browser
+
+extern service Kit {
+    fn pending(obj: Obj, key: Obj) -> Option<Obj> = "objc_getAssociatedObject"
+    fn note(obj: Obj, key: Obj, value: Obj, policy: u64) = "objc_setAssociatedObject"
+    @objc("URLWithString:") fn url(cls: Obj, string: Obj) -> Option<Obj>
+    @objc("requestWithURL:") fn request(cls: Obj, url: Obj) -> Obj
+    @objc("initWithFrame:configuration:") fn init_view(obj: Obj, move r: Rect, cfg: Obj) -> Obj
+    @objc("setNavigationDelegate:") fn delegate(web: Obj, controller: Obj)
+    @objc("setAllowsBackForwardNavigationGestures:") fn gestures(web: Obj, enabled: bool)
+    @objc("loadRequest:") fn load(web: Obj, request: Obj) -> Option<Obj>
+    @objc("loadHTMLString:baseURL:") fn html(web: Obj, text: Obj, base: Option<Obj>) -> Option<Obj>
+    @objc("title") fn title(web: Obj) -> Option<Obj>
+    @objc("URL") fn address(obj: Obj) -> Option<Obj>
+    @objc("absoluteString") fn absolute(url: Obj) -> Obj
+    @objc("goBack") fn back(web: Obj) -> Option<Obj>
+    @objc("goForward") fn forward(web: Obj) -> Option<Obj>
+    @objc("reload") fn reload(web: Obj) -> Option<Obj>
+    @objc("stopLoading") fn stop(web: Obj)
+    @objc("isLoading") fn loading(web: Obj) -> bool
+    @objc("pageZoom") fn zoom(web: Obj) -> f64
+    @objc("setPageZoom:") fn set_zoom(web: Obj, level: f64)
+}
+
+fn page_title(web: Obj) -> str needs { Cocoa, Kit } {
+    let .Some(s) = Kit.title(web) else { return "" }
+    plain(s)
+}
+
+fn location(obj: Obj) -> str needs { Cocoa, Kit } {
+    let .Some(u) = Kit.address(obj) else { return "" }
+    plain(Kit.absolute(u))
+}
+
+fn make_web(root: Obj, policy: Obj) -> Obj needs { Cocoa, Kit } {
+    let frame = Cocoa.bounds(root)
+    frame.height -= 74.0
+    let cfg = Cocoa.create(Cocoa.configuration_class())
+    let web = Kit.init_view(Cocoa.allocate(Cocoa.web_class()), move frame, cfg)
+    Cocoa.release(cfg)
+    Kit.delegate(web, policy)
+    Kit.gestures(web, true)
+    attach(root, web, 18)
+    web
+}
+
+fn scale_page(web: Obj, change: f64) needs { Kit } {
+    let level = if change == 0.0 { 1.0 } else { Kit.zoom(web) + change }
+    if level >= 0.5 && level <= 3.0 { Kit.set_zoom(web, level) }
+}
