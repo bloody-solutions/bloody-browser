@@ -46,11 +46,7 @@ fn measure(listener: std.os.Fd, cmd: std.sys.Command) -> u64
     std.sys.arg(mut search, "^$title")
     std.sys.timeout(mut search, 2_000_000_000u64)
 
-    // Clear unused connections left behind by the previous browser.
-    for _ in 0..128 {
-        let stray = std.sys.Net.accept_nonblocking(listener) ?? break
-        std.sys.Net.close_quiet(move stray)
-    }
+    clear_pending(listener)
     let start = std.sys.Clock.now()
     let child = std.sys.spawn_stdin(cmd)?
     defer stop(move child)
@@ -66,4 +62,12 @@ fn measure(listener: std.os.Fd, cmd: std.sys.Command) -> u64
         std.sys.Clock.sleep(std.time.millis(1))
     }
     fail std.sys.io(.TimedOut, cmd.program)
+}
+
+// Clear unused connections left behind by the previous browser.
+fn clear_pending(listener: std.os.Fd) needs { std.sys.Net } {
+    for _ in 0..128 {
+        let stray = std.sys.Net.accept_nonblocking(listener) ?? return
+        std.sys.Net.close_quiet(move stray)
+    }
 }
