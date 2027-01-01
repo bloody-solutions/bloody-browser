@@ -1,0 +1,61 @@
+namespace bloody_browser
+
+// All widget pointers are borrowed from the window's GTK ownership tree.
+extern service Gtk {
+    fn init(argc: u64, argv: u64) = "gtk_init"
+    fn run() = "gtk_main"
+    fn quit() = "gtk_main_quit"
+    fn finish(code: i32) = "exit"
+    fn window(kind: i32) -> u64 = "gtk_window_new"
+    fn size(win: u64, width: i32, height: i32) = "gtk_window_set_default_size"
+    fn title(win: u64, name: std.ffi.CStr) = "gtk_window_set_title"
+    fn box_new(axis: i32, gap: i32) -> u64 = "gtk_box_new"
+    fn pack(box_: u64, child: u64, expand: i32, fill: i32, pad: u32) = "gtk_box_pack_start"
+    fn add(parent: u64, child: u64) = "gtk_container_add"
+    fn border(widget: u64, size: u32) = "gtk_container_set_border_width"
+    fn show(widget: u64) = "gtk_widget_show_all"
+    fn destroy(widget: u64) = "gtk_widget_destroy"
+    fn focus(widget: u64) = "gtk_widget_grab_focus"
+    fn focused(widget: u64) -> i32 = "gtk_widget_has_focus"
+    fn enable(widget: u64, state: i32) = "gtk_widget_set_sensitive"
+    fn tooltip(widget: u64, hint: std.ffi.CStr) = "gtk_widget_set_tooltip_text"
+    fn button(label: std.ffi.CStr) -> u64 = "gtk_button_new_with_label"
+    fn entry() -> u64 = "gtk_entry_new"
+    fn hint(entry: u64, value: std.ffi.CStr) = "gtk_entry_set_placeholder_text"
+    fn read(entry: u64) -> std.ffi.CStr = "gtk_entry_get_text"
+    fn display(entry: u64, value: std.ffi.CStr) = "gtk_entry_set_text"
+    fn select_all(entry: u64, start: i32, end: i32) = "gtk_editable_select_region"
+    fn label(value: std.ffi.CStr) -> u64 = "gtk_label_new"
+    fn label_text(label: u64, value: std.ffi.CStr) = "gtk_label_set_text"
+    fn ellipsis(label: u64, mode: i32) = "gtk_label_set_ellipsize"
+    fn width(label: u64, chars: i32) = "gtk_label_set_width_chars"
+    fn book() -> u64 = "gtk_notebook_new"
+    fn scroll(book: u64, value: i32) = "gtk_notebook_set_scrollable"
+    fn append(book: u64, page: u64, label: u64) -> i32 = "gtk_notebook_append_page"
+    fn count(book: u64) -> i32 = "gtk_notebook_get_n_pages"
+    fn current(book: u64) -> i32 = "gtk_notebook_get_current_page"
+    fn page(book: u64, which: i32) -> u64 = "gtk_notebook_get_nth_page"
+    fn choose(book: u64, which: i32) = "gtk_notebook_set_current_page"
+    fn close_tab(book: u64, which: i32) = "gtk_notebook_remove_page"
+    fn stack() -> u64 = "gtk_stack_new"
+    fn raise_child(stack: u64, child: u64) = "gtk_stack_set_visible_child"
+    fn css() -> u64 = "gtk_css_provider_new"
+    fn style(css: u64, data: std.ffi.CStr, size: i64, err: u64) -> i32 = "gtk_css_provider_load_from_data"
+    fn screen() -> u64 = "gdk_screen_get_default"
+    fn apply_style(screen: u64, css: u64, priority: u32) = "gtk_style_context_add_provider_for_screen"
+    fn unref(p: u64) = "g_object_unref"
+    fn key(event: u64, mut keyval: u32) -> i32 = "gdk_event_get_keyval"
+    fn mods(event: u64, mut mask: u32) -> i32 = "gdk_event_get_state"
+    fn lower(key: u32) -> u32 = "gdk_keyval_to_lower"
+    fn set(obj: u64, key: std.ffi.CStr, data: u64) = "g_object_set_data"
+    fn get(obj: u64, key: std.ffi.CStr) -> u64 = "g_object_get_data"
+    fn connect(obj: u64, signal: std.ffi.CStr, fnptr: u64, data: u64, free: u64, flags: i32) -> u64 = "g_signal_connect_data"
+    fn after(ms: u32, callback: u64, data: u64) -> u32 = "g_timeout_add"
+    @c_symbol("bb_exit") fn on_exit() -> std.ffi.CFn<u64>
+    @c_symbol("bb_click") fn clicked() -> std.ffi.CFn<u64>
+    @c_symbol("bb_key") fn key_pressed() -> std.ffi.CFn<u64>
+    @c_symbol("bb_switch") fn switched() -> std.ffi.CFn<u64>
+    @c_symbol("bb_notify") fn changed() -> std.ffi.CFn<u64>
+    @c_symbol("bb_filter") fn filter_uri() -> std.ffi.CFn<u64>
+    @c_symbol("bb_smoke") fn check_home() -> std.ffi.CFn<u64>
+}

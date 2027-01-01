@@ -1,0 +1,39 @@
+namespace bloody_browser
+
+fn style() needs { Gtk } {
+    let css = Gtk.css()
+    let sheet = r#"
+        window, notebook, header, tabs {
+            background: #101014;
+            color: #eeedf3;
+            border: none;
+        }
+        tab {
+            background: #18181e;
+            color: #aeaeba;
+            padding: 5px 12px;
+            margin: 4px 2px 0;
+            border-radius: 8px 8px 0 0;
+        }
+        tab:checked { background: #292931; color: white; box-shadow: inset 0 -2px #ff4548; }
+        button, entry {
+            border-radius: 9px;
+            background: #222229;
+            color: #f5f5f6;
+            border: 1px solid #303038;
+            box-shadow: none;
+            text-shadow: none;
+            min-height: 32px;
+        }
+        entry { padding: 1px 14px; }
+        entry:focus { border-color: #ff4549; }
+        button { padding: 0 11px; font-size: 15px; }
+        button:hover { background: #393940; }
+        button:disabled { color: #71717b; }
+    "#
+    provide { std.mem.Arena } {
+        let _ = Gtk.style(css, std.ffi.CStr.from_str(sheet) ?? c"", -1, 0)
+    }
+    Gtk.apply_style(Gtk.screen(), css, 600)
+    Gtk.unref(css)
+}

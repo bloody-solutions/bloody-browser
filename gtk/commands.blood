@@ -1,0 +1,64 @@
+namespace bloody_browser
+
+fn command(w: u64, action: u64) needs { Gtk, Web } {
+    let book = Gtk.get(w, c"book")
+    let v = selected_view(w)
+    if action == 4 {
+        let text = Gtk.read(Gtk.get(w, c"bar")).to_str() ?? ""
+        visit(w, resolve(text))
+    } else if action == 5 { open_tab(w) }
+    else if action == 6 { close_tab(w) }
+    else if action == 7 { focus_bar(w) }
+    else if action == 8 || action == 9 {
+        let count = Gtk.count(book)
+        let step = if action == 8 { 1 } else { count - 1 }
+        Gtk.choose(book, (Gtk.current(book) + step) % count)
+    } else if v != 0 {
+        if action == 1 { Web.back(v) }
+        if action == 2 { Web.forward(v) }
+        if action == 3 { Web.reload(v) }
+        if action == 10 { Web.stop(v) }
+        if action == 11 { Web.zoom(v, 1.0) }
+        if action == 12 && Web.level(v) < 3.0 { Web.zoom(v, Web.level(v) + 0.1) }
+        if action == 13 && Web.level(v) > 0.4 { Web.zoom(v, Web.level(v) - 0.1) }
+    }
+}
+
+@c_fn("bb_click")
+pub fn click(widget: u64, w: u64) {
+    provide { Gtk, Web } { command(w, Gtk.get(widget, c"action")) }
+}
+
+fn shortcut(key: u32, mask: u32) -> u64 {
+    if mask & 8 != 0 {
+        if key == 0xff51 { return 1 }
+        if key == 0xff53 { return 2 }
+    }
+    if key == 0xffc2 { return 3 }
+    if key == 0xff1b { return 10 }
+    if mask & 4 == 0 { return 0 }
+    match key {
+        114 => 3, 116 => 5, 119 => 6, 108 => 7,
+        0xff09 | 0xfe20 => if mask & 1 == 0 { 8 } else { 9 },
+        48 => 11, 43 | 61 => 12, 45 => 13,
+        _ => 0,
+    }
+}
+
+@c_fn("bb_key")
+pub fn handle_key(w: u64, event: u64, _data: u64) -> i32 {
+    provide { Gtk, Web } {
+        let k = 0u32
+        let mods = 0u32
+        let _ = Gtk.key(event, mut k)
+        let _ = Gtk.mods(event, mut mods)
+        if mods & 4 != 0 && k >= 49 && k <= 57 {
+            Gtk.choose(Gtk.get(w, c"book"), if k == 57 { -1 } else { k.to_i32() - 49 })
+            return 1
+        }
+        let action = shortcut(Gtk.lower(k), mods)
+        if action == 0 { return 0 }
+        command(w, action)
+        1
+    }
+}
