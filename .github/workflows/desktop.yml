@@ -4,6 +4,7 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -36,11 +37,13 @@ jobs:
           sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev xvfb xauth xdotool
       - run: make
       - run: make smoke
-      - run: tar -C build -czf bloody-browser-linux-x64.tar.gz bloody-browser
+      - run: make profile-smoke
+      - run: make archive
       - uses: actions/upload-artifact@v6
         with:
           name: linux-x64
-          path: bloody-browser-linux-x64.tar.gz
+          path: build/bloody-browser-v*-linux-x64.tar.gz
+          if-no-files-found: error
       - run: make compare
 
   macos:
@@ -52,11 +55,12 @@ jobs:
           persist-credentials: false
       - uses: anomalyco/blood/.github/actions/setup-blood@c28f09053cb2fdabfd3bd6ee6aa8222ad3614309
       - run: make smoke-bundle
-      - run: ditto -c -k --keepParent "build/Bloody Browser.app" bloody-browser-macos-arm64.zip
+      - run: make archive
       - uses: actions/upload-artifact@v6
         with:
           name: macos-arm64
-          path: bloody-browser-macos-arm64.zip
+          path: build/bloody-browser-v*-macos-arm64.tar.gz
+          if-no-files-found: error
 
   windows:
     runs-on: windows-latest
@@ -81,9 +85,10 @@ jobs:
           cp build/deps/Microsoft.Web.WebView2/runtimes/win-x64/native/WebView2Loader.dll build/
       - run: make PLATFORM=win smoke
         shell: bash
+      - run: make PLATFORM=win archive
+        shell: bash
       - uses: actions/upload-artifact@v6
         with:
           name: windows-x64
-          path: |
-            build/BloodyBrowser.exe
-            build/WebView2Loader.dll
+          path: build/bloody-browser-v*-windows-x64.zip
+          if-no-files-found: error
