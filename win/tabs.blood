@@ -1,0 +1,80 @@
+namespace bloody_browser
+
+fn update_title(hwnd: u64, s: u64, i: u64) needs { std.Unsafe, Win } {
+    let view = word(s, VIEWS + i)
+    let raw = property(view, 48)
+    let title = if raw == "" || raw == "about:blank" { "New Tab" } else { raw }
+    caption(Win.item(hwnd, TAB_ID + i.to_i32()), title)
+    if i == word(s, ACTIVE) { caption(hwnd, "$title - Bloody Browser") }
+    if word(s, SMOKE) == 1 && raw == "Blood smoke" {
+        put(s, SMOKE, 2)
+        let _ = Win.post(hwnd, 0x10, 0, 0)
+    }
+}
+
+fn update_url(hwnd: u64, view: u64) needs { std.Unsafe, Win } {
+    let url = property(view, 4)
+    if is_web(url) {
+        caption(Win.item(hwnd, 5), url)
+    } else {
+        caption(Win.item(hwnd, 5), "")
+    }
+    let _ = Win.enable(Win.item(hwnd, 1), number(view, 38))
+    let _ = Win.enable(Win.item(hwnd, 2), number(view, 39))
+}
+
+fn select_tab(hwnd: u64, s: u64, index: u64) needs { std.Unsafe, Win } {
+    let n = word(s, COUNT)
+    if index >= n { return }
+    put(s, ACTIVE, index)
+    layout(hwnd, s)
+    for i in 0u64..MAX_TABS {
+        let btn = Win.item(hwnd, TAB_ID + i.to_i32())
+        if i >= n {
+            let _ = Win.show(btn, 0)
+            continue
+        }
+        let ctrl = word(s, CONTROLLERS + i)
+        let on: i32 = if i == index { 1 } else { 0 }
+        let _ = Win.scalar(slot(ctrl, 4), ctrl, on)
+        let _ = Win.send(btn, 0xF1, on.to_u64(), 0)
+        let _ = Win.show(btn, 5)
+        update_title(hwnd, s, i)
+    }
+    let can_add = if n < MAX_TABS && word(s, LOADING) == 0 { 1i32 } else { 0i32 }
+    let _ = Win.enable(Win.item(hwnd, 7), can_add)
+    update_url(hwnd, word(s, VIEWS + index))
+}
+
+fn dispose_tab(s: u64, i: u64) needs { std.Unsafe, Win } {
+    let ctrl = word(s, CONTROLLERS + i)
+    let _ = Win.action(slot(ctrl, 24), ctrl)
+    release_obj(word(s, VIEWS + i))
+    release_obj(ctrl)
+}
+
+fn close_tab(hwnd: u64, s: u64) needs { std.Unsafe, Win } {
+    let n = word(s, COUNT)
+    if n <= 1 {
+        let _ = Win.post(hwnd, 0x10, 0, 0)
+        return
+    }
+    let i = word(s, ACTIVE)
+    dispose_tab(s, i)
+    for j in i..(n - 1) {
+        put(s, CONTROLLERS + j, word(s, CONTROLLERS + j + 1))
+        put(s, VIEWS + j, word(s, VIEWS + j + 1))
+    }
+    put(s, COUNT, n - 1)
+    select_tab(hwnd, s, i.min(n - 2))
+}
+
+fn shutdown(hwnd: u64, s: u64) needs { std.Unsafe, Win } {
+    let _ = Win.set_state(hwnd, -21, 0)
+    for i in 0u64..word(s, COUNT) { dispose_tab(s, i) }
+    release_obj(word(s, ENVIRONMENT))
+    Win.task_free(word(s, QUEUED))
+    let status = word(s, SMOKE)
+    let _ = Win.free(s)
+    Win.quit(if status == 0 || status == 2 { 0 } else { 1 })
+}

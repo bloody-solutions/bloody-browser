@@ -1,0 +1,77 @@
+namespace bloody_browser
+
+fn watch(hwnd: u64, obj: u64, index: u64, kind: u64) -> bool needs { std.Unsafe, Win } {
+    let cb = callback(hwnd, kind)
+    if cb == 0 { return false }
+    let token = 0i64
+    let hr = Win.listen(slot(obj, index), obj, cb, mut token)
+    drop_callback(cb)
+    hr >= 0
+}
+
+fn new_tab(hwnd: u64, s: u64) -> bool needs { std.Unsafe, Win } {
+    let env = word(s, ENVIRONMENT)
+    if env == 0 || word(s, LOADING) != 0 || word(s, COUNT) >= MAX_TABS { return true }
+    let cb = callback(hwnd, CTRL_READY)
+    if cb == 0 { return false }
+    put(s, LOADING, 1)
+    let _ = Win.enable(Win.item(hwnd, 7), 0)
+    let hr = Win.controller(slot(env, 3), env, hwnd, cb)
+    drop_callback(cb)
+    hr >= 0
+}
+
+fn attach(hwnd: u64, s: u64, ctrl: u64) -> bool needs { std.Unsafe, Win } {
+    let view = 0u64
+    if Win.output(slot(ctrl, 25), ctrl, mut view) < 0 || view == 0 { return false }
+    let _ = Win.reference(slot(ctrl, 1), ctrl)
+    let i = word(s, COUNT)
+    put(s, CONTROLLERS + i, ctrl)
+    put(s, VIEWS + i, view)
+    put(s, COUNT, i + 1)
+    put(s, LOADING, 0)
+    if !watch(hwnd, view, 7, STARTING) || !watch(hwnd, view, 44, POPUP)
+        || !watch(hwnd, view, 11, SOURCE) || !watch(hwnd, view, 46, TITLE)
+        || !watch(hwnd, ctrl, 19, KEYS) { return false }
+    select_tab(hwnd, s, i)
+    let p = word(s, QUEUED)
+    if p != 0 {
+        put(s, QUEUED, 0)
+        let url = read_wide(p)
+        Win.task_free(p)
+        return is_web(url) && load_address(view, url)
+    }
+    focus_address(hwnd)
+    show_start(s, view)
+}
+
+fn load_address(view: u64, url: str) -> bool needs { std.Unsafe, Win } {
+    Win.navigate(slot(view, 5), view, wide(url)) >= 0
+}
+
+fn show_start(s: u64, view: u64) -> bool needs { std.Unsafe, Win } {
+    let html = if word(s, SMOKE) == 1 { "<title>Blood smoke</title>" } else { start_page() }
+    Win.navigate(slot(view, 6), view, wide(html)) >= 0
+}
+
+// Completion callbacks run inside WebView2. Post failure to close after unwinding.
+@c_fn("bb_ready")
+pub fn bb_ready(cb: u64, hr: i32, obj: u64) -> i32 {
+    provide { std.Unsafe, Win } {
+        let hwnd = word(cb, 2)
+        let s = Win.state(hwnd, -21)
+        if s == 0 { return 0 }
+        let ok = false
+        if hr >= 0 && obj != 0 {
+            if word(cb, 1) == ENV_READY {
+                let _ = Win.reference(slot(obj, 1), obj)
+                put(s, ENVIRONMENT, obj)
+                ok = new_tab(hwnd, s)
+            } else {
+                ok = attach(hwnd, s, obj)
+            }
+        }
+        if !ok { let _ = Win.post(hwnd, 0x8001, 0, 0) }
+        0
+    }
+}

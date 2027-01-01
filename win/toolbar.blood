@@ -1,0 +1,74 @@
+namespace bloody_browser
+
+const TAB_ID: i32 = 20
+const TOP: i32 = 78
+
+fn widget(hwnd: u64, id: i32, text: str) -> bool needs { Win } {
+    let kind = if id == 5 { "EDIT" } else { "BUTTON" }
+    let ex: u32 = if id == 5 { 512 } else { 0 }
+    let style = 0x50010000u32
+    if id == 5 { style = 0x50010080u32 }
+    if id >= TAB_ID { style = 0x40011004u32 }
+    let child = Win.create(ex, wide(kind), wide(text), style, 0, 0, 1, 1, hwnd,
+        id.to_u64(), Win.module(0), 0)
+    if child == 0 { return false }
+    let _ = Win.send(child, 0x30, Win.stock(17), 1)
+    if id == 5 { let _ = Win.send(child, 0xC5, 8191, 0) }
+    true
+}
+
+fn toolbar(hwnd: u64) -> bool needs { Win } {
+    if !widget(hwnd, 1, "Back") || !widget(hwnd, 2, "Forward") || !widget(hwnd, 3, "Reload")
+        || !widget(hwnd, 4, "Home") || !widget(hwnd, 5, "") || !widget(hwnd, 6, "Go")
+        || !widget(hwnd, 7, "+") || !widget(hwnd, 8, "Close tab") { return false }
+    for i in 0u64..MAX_TABS {
+        if !widget(hwnd, TAB_ID + i.to_i32(), "New Tab") { return false }
+    }
+    true
+}
+
+fn place(hwnd: u64, id: i32, x: i32, y: i32, width: i32) needs { Win } {
+    let _ = Win.place(Win.item(hwnd, id), x, y, width, 30, 1)
+}
+
+fn layout(hwnd: u64, s: u64) needs { std.Unsafe, Win } {
+    let r = Rect { left: 0, top: TOP, right: 0, bottom: 0 }
+    if Win.client(hwnd, mut r) == 0 || r.right <= 0 || r.bottom <= TOP { return }
+    let width = r.right.max(412)
+    place(hwnd, 1, 6, 40, 54)
+    place(hwnd, 2, 62, 40, 70)
+    place(hwnd, 3, 134, 40, 62)
+    place(hwnd, 4, 198, 40, 56)
+    place(hwnd, 5, 260, 40, width - 318)
+    place(hwnd, 6, width - 54, 40, 48)
+    place(hwnd, 7, width - 126, 5, 36)
+    place(hwnd, 8, width - 88, 5, 82)
+    let n = word(s, COUNT)
+    let size = ((width - 140) / n.to_i32().max(1)).min(210)
+    for i in 0u64..n {
+        place(hwnd, TAB_ID + i.to_i32(), 6 + i.to_i32() * size, 5, size - 2)
+    }
+    if n > 0 {
+        let ctrl = word(s, CONTROLLERS + word(s, ACTIVE))
+        r.top = TOP
+        let _ = Win.bounds(slot(ctrl, 6), ctrl, move r)
+    }
+}
+
+fn focus_address(hwnd: u64) needs { Win } {
+    let edit = Win.item(hwnd, 5)
+    let _ = Win.focus(edit)
+    let _ = Win.send(edit, 0xB1, 0, 0xFFFFFFFFFFFFFFFFu64)
+}
+
+fn submit(hwnd: u64, view: u64) needs { std.Unsafe, Win } {
+    let edit = Win.item(hwnd, 5)
+    let data: [u16; 8192] = [0u16; 8192]
+    let n = Win.input(edit, mut data, 8192)
+    let url = resolve(std.utf16.utf16_to_utf8_lossy(data[0..n.to_u64()]))
+    if url == "" || !load_address(view, url) {
+        focus_address(hwnd)
+        return
+    }
+    caption(edit, url)
+}
