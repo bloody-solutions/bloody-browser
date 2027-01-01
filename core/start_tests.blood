@@ -1,0 +1,13 @@
+namespace bloody_browser
+
+test "the local start document has no script bridge or remote dependencies" {
+    let html = start_page()
+    assert html.contains("<title>New Tab</title>")
+    assert html.contains("default-src 'none'")
+    assert !html.contains("<script")
+    assert !html.contains(" src=")
+    assert !html.contains("<iframe")
+    assert !html.contains("url(")
+    assert html.contains("href=\"https://github.com/bloody-solutions\"")
+    assert html.contains("<svg")
+}

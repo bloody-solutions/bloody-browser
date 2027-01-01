@@ -1,0 +1,43 @@
+namespace bloody_browser
+
+// All artwork is inline. Opening a new tab never contacts a website.
+pub fn start_page() -> str {
+    let html = r#"<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'">
+<meta name="color-scheme" content="dark"><title>New Tab</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#101014;color:#f6f2ee;
+     display:grid;place-items:center;overflow-x:hidden;
+     font:16px system-ui,-apple-system,'Segoe UI',sans-serif}
+main{width:min(560px,92vw);text-align:center;z-index:1;margin:7vh 0 34vh}
+header{display:flex;align-items:center;justify-content:center;gap:14px}
+header svg{width:clamp(42px,6vw,65px)}
+h1{font-size:clamp(28px,5vw,53px);letter-spacing:-.065em;font-weight:720;margin:0}
+p{margin:17px auto 36px;color:#acaab3;font-size:15px}
+nav{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}
+a{display:flex;align-items:center;gap:10px;padding:12px 17px;border-radius:13px;
+  color:#e7e5ec;background:#1f1f26;border:1px solid #ffffff0f;
+  text-decoration:none;font-size:14px;font-weight:540}
+a:hover,a:focus{border-color:#ff5048;outline:none}
+b{background:#eeeef0;color:#131317;border-radius:7px;line-height:24px;
+  width:24px;font-size:13px}
+a:first-child b{background:#ff4143;color:white;font-style:italic}
+a:last-child b{font-family:Georgia,serif;font-size:17px}
+footer{position:fixed;bottom:0;width:100%;pointer-events:none}
+footer svg{display:block;width:100%;height:clamp(145px,36vh,460px)}
+</style>
+<main><header>"#
+    html.push(mark())
+    html.push(r#"<h1>Bloody Browser</h1></header>
+<p>Type a search or web address in the bar above.</p>
+<nav aria-label="Shortcuts">
+<a href="https://github.com/bloody-solutions"><b>B</b>Bloody Solutions</a>
+<a href="https://github.com/"><b>GH</b>GitHub</a>
+<a href="https://en.wikipedia.org/"><b>W</b>Wikipedia</a>
+</nav></main><footer aria-hidden="true">"#)
+    html.push(horizon())
+    html.push("</footer></html>")
+    html
+}
