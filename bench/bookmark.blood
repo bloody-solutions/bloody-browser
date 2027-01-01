@@ -1,0 +1,26 @@
+namespace launch
+
+// Use a throwaway profile on a private Xvfb display. The first process saves
+// the fixture. The second sees the same URL with a different page title.
+fn toggle_bookmark(title: str, file: str, save: bool)
+    needs { std.sys.Clock, std.sys.Process, std.sys.Fs, std.sys.Stdio }
+    fails { std.sys.IoError } {
+    let press = std.sys.command("xdotool")
+    for arg in ["search", "--onlyvisible", "--name", title, "windowfocus", "--sync",
+                "key", "--window", "%1", "ctrl+d"] {
+        std.sys.arg(mut press, arg)
+    }
+    std.sys.timeout(mut press, 3_000_000_000u64)
+    let result = std.sys.Process.run_status(press)?
+    if result.status is .Code { code: 0 } {
+        for _ in 0..250 {
+            let data = std.sys.Fs.read_text(file) ?? ""
+            if save && data.contains(title) && data.contains("127.0.0.1") { return }
+            if !save && data.contains("\"saved\":[]") { return }
+            std.sys.Clock.sleep(std.time.millis(20))
+        }
+    }
+    let action = if save { "save" } else { "remove" }
+    std.sys.Stdio.eprintln("Ctrl+D did not $action the test bookmark.")
+    fail std.sys.io(.TimedOut, file)
+}
