@@ -4,6 +4,8 @@ A small desktop browser for Windows, macOS and Linux. It uses the web engine on 
 
 [Desktop builds and test runs](https://github.com/bloody-solutions/bloody-browser/actions/workflows/desktop.yml)
 
+Open a successful run and download the artifact for your platform. Extract the archive and keep the app files together. These builds are for testing and require a GitHub sign-in to download.
+
 ## Build and run
 
 Run these commands from the repository root. You can pass one URL or a quoted search query to the executable.
@@ -18,7 +20,7 @@ make -j
 ./build/bloody-browser
 ```
 
-Keep the `ui` directory beside the binary. The app uses GTK 3 and the system WebKitGTK runtime.
+Keep the `ui` directory beside the binary. The app uses GTK 3 and the system WebKitGTK runtime. The Linux build runs on Ubuntu 22.04 in CI. On our Ubuntu 24.04 runner, the system blocked Bubblewrap from starting WebKit. If you see a `bwrap: loopback` error, check your distribution's sandbox policy. The browser requires a working sandbox.
 
 ### macOS
 
@@ -29,7 +31,7 @@ sh macos/build.sh
 open "build/Bloody Browser.app"
 ```
 
-This builds for the current Mac using WKWebView. The bundle is locally signed and has no Apple notarisation.
+This builds one universal WKWebView app for Intel and Apple Silicon. The bundle is locally signed and has no Apple notarisation.
 
 ### Windows
 
@@ -68,5 +70,7 @@ Only the bundled interface has the native command bridge. Websites open in separ
 ## Tests
 
 Use Node.js 20+ for `make check`. On Linux, `make smoke` uses Python 3, Xvfb, xauth, x11-utils and libXtst to navigate two local pages, go back and forward, reload, switch tabs and reopen a closed page. The test starts with a temporary profile.
+
+On Windows and macOS, `python3 tests/launch.py <executable>` starts the packaged app, serves a local page and checks that website scripts run separately from browser controls. Use `python` on Windows.
 
 To benchmark new tabs on Linux, run `xvfb-run -a python3 tests/benchmark.py`. After five warm-ups, it opens a blank tab from a loaded local page and closes it 60 times. It reports the median and 95th percentile from Ctrl+T to the X11 window title change. That measures the interface response. It excludes startup, frame presentation and network time.
