@@ -1,11 +1,11 @@
 """Check that the packaged app can run JavaScript in a separate site view.
 
 Run on a desktop or CI machine with a graphical session. Pass the executable
-path as the sole argument. The only test site is served on loopback.
+path followed by optional browser flags. The only test site is served on loopback.
 Measure from process creation to a request issued by the first inline script.
 This includes the UI, the page engine and local HTTP, but excludes display time.
 """
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import ThreadingHTTPServer
 from pathlib import Path
 from statistics import median
 import subprocess
@@ -13,40 +13,7 @@ import sys
 import threading
 import time
 
-
-class Fixture(BaseHTTPRequestHandler):
-    def do_GET(self):
-        if self.path == '/':
-            self.send_response(200)
-            self.send_header('Content-Type', 'text/html')
-            self.send_header('Cache-Control', 'no-store')
-            self.end_headers()
-            self.wfile.write(b'''<!doctype html><title>Local test</title>
-                <script>
-                fetch('/script-ready');
-                if (window.webkit?.messageHandlers?.bloody) {
-                    fetch('/unexpected-bridge');
-                } else {
-                    // The WebView2 JavaScript stub may return even when no native
-                    // receiver is listening. Exercise a real host command instead.
-                    setTimeout(() => {
-                        try {
-                            window.chrome?.webview?.postMessage('title 0 Website command');
-                        } catch { /* The runtime can also reject at the call site. */ }
-                        setTimeout(() => fetch('/ok'), 750);
-                    }, 750);
-                }
-                </script>''')
-        elif self.path == '/script-ready':
-            self.server.ready_at = time.perf_counter()
-            self.send_response(204)
-            self.end_headers()
-        elif self.path in ('/ok', '/unexpected-bridge'):
-            self.send_response(204)
-            self.end_headers()
-            self.server.result = self.path
-        else:
-            self.send_error(404)
+from launch_fixture import Fixture
 
 
 def check_window_title(pid):
@@ -67,14 +34,14 @@ def check_window_title(pid):
         raise RuntimeError('The app did not retain the expected page title')
 
 
-def launch(executable):
+def launch(executable, *flags):
     with ThreadingHTTPServer(('127.0.0.1', 0), Fixture) as server:
         server.result = None
         server.ready_at = None
         threading.Thread(target=server.serve_forever, daemon=True).start()
         url = f'http://127.0.0.1:{server.server_port}/'
         start = time.perf_counter()
-        with subprocess.Popen([executable, url]) as browser:
+        with subprocess.Popen([executable, *flags, url]) as browser:
             try:
                 deadline = time.monotonic() + 90
                 while not server.result or server.ready_at is None:
@@ -99,9 +66,9 @@ def launch(executable):
 
 if __name__ == '__main__':
     executable = str(Path(sys.argv[1]).resolve())
-    first = launch(executable)
+    first = launch(executable, *sys.argv[2:])
     print(f'First launch to local page script: {first:.1f} ms', flush=True)
-    repeats = [launch(executable) for _ in range(3)]
+    repeats = [launch(executable, *sys.argv[2:]) for _ in range(3)]
     print('Repeat launches (ms)', [round(n, 1) for n in repeats])
     print(f'Median repeat launch to local page script: {median(repeats):.1f} ms')
     print('PASS  app launch, local navigation, JavaScript and bridge isolation')
