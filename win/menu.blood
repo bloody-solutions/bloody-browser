@@ -61,8 +61,8 @@ fn refresh_star(hwnd: u64, url: str) needs { std.Unsafe, Win } {
     let s = Win.state(hwnd, -21)
     if s == 0 { return }
     let star = Win.item(hwnd, 13)
-    let active = is_web(url)
-    let saved = active && profile_saved(word(s, USER_PROFILE), url)
+    let profile = word(s, USER_PROFILE)
+    let saved = profile_saved(profile, url)
     caption(star, if saved { "★" } else { "☆" })
-    let _ = Win.enable(star, if active { 1 } else { 0 })
+    let _ = Win.enable(star, if star_enabled(profile, url, saved) { 1 } else { 0 })
 }
