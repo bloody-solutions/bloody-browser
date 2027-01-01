@@ -23,12 +23,15 @@ jobs:
     timeout-minutes: 12
     env:
       WEBKIT_DISABLE_COMPOSITING_MODE: "1"
+      # The default Clang on this runner is 15. Use its preinstalled newer LLVM.
+      BLOOD_CC: /usr/share/swift/usr/bin/clang
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
       - uses: anomalyco/blood/.github/actions/setup-blood@c28f09053cb2fdabfd3bd6ee6aa8222ad3614309
       - run: |
+          "$BLOOD_CC" --version
           sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 update -qq
           sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev xvfb xauth xdotool
       - run: make
