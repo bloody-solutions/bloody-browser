@@ -32,7 +32,9 @@ final class Tab: NSObject, WKNavigationDelegate, WKUIDelegate {
     }
 
     private func watch<T>(_ path: KeyPath<WKWebView, T>) {
-        watches.append(view.observe(path) { [weak self] _, _ in self?.update() })
+        watches.append(view.observe(path) { [weak self] _, _ in
+            DispatchQueue.main.async { [weak self] in self?.update() }
+        })
     }
 
     // Several properties often change together. Emit one snapshot per turn.

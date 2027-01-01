@@ -136,8 +136,14 @@ final class Browser: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKSc
     }
 }
 
-let app = NSApplication.shared
-let browser = Browser()
-app.delegate = browser
-app.setActivationPolicy(.regular)
-app.run()
+@main
+struct BloodyBrowser {
+    @MainActor
+    static func main() {
+        let app = NSApplication.shared
+        let browser = Browser()
+        app.delegate = browser
+        app.setActivationPolicy(.regular)
+        withExtendedLifetime(browser) { app.run() }
+    }
+}
