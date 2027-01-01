@@ -20,6 +20,10 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libjson-glib-dev libgtk-3-dev xvfb xauth x11-utils libxtst6 librsvg2-common
       - run: make -j2
+      - name: Measure first and repeat launches
+        run: xvfb-run -a python3 tests/launch.py build/bloody-browser
+        env:
+          WEBKIT_DISABLE_COMPOSITING_MODE: "1"
       - name: Navigate local test pages in WebKitGTK
         run: make smoke
         env:
