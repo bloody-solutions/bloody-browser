@@ -29,7 +29,7 @@ fn menus(app: Obj) needs { Cocoa } {
     Cocoa.release(bar)
 }
 
-fn shortcut(mut b: Browser, event: Obj) -> bool needs { Cocoa, Kit } {
+fn shortcut(mut b: Browser, event: Obj) -> bool needs { Cocoa, Kit, Popup } {
     if Cocoa.kind(event) != 10 { return false }
     let code = Cocoa.key(event)
     let flags = Cocoa.flags(event) & 0x1e0000u64
@@ -62,6 +62,8 @@ fn shortcut(mut b: Browser, event: Obj) -> bool needs { Cocoa, Kit } {
     let .Some(chars) = Cocoa.characters(event) else { return false }
     let key = plain(Cocoa.lower(chars))
     if key == "l" { focus_bar(b.ui) }
+    else if key == "d" && !shift { toggle_saved(mut b) }
+    else if key == "," || (key == "o" && shift) { show_options(mut b) }
     else if key == "t" && shift { restore(mut b) }
     else if key == "t" { new_tab(mut b) }
     else if key == "w" { close_tab(mut b) }

@@ -70,6 +70,8 @@ extern service Cocoa {
     @objc("setBezelStyle:") fn bezel(button: Obj, style: u64)
     @objc("state") fn state(button: Obj) -> i64
     @objc("setState:") fn set_state(button: Obj, value: i64)
+    @objc("setToolTip:") fn tooltip(control: Obj, title: Obj)
+    @objc("setEnabled:") fn enable(control: Obj, enabled: bool)
     @objc("setPlaceholderString:") fn hint(obj: Obj, text: Obj)
     @objc("setStringValue:") fn set_text(obj: Obj, text: Obj)
     @objc("stringValue") fn text(obj: Obj) -> Obj

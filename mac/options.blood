@@ -1,0 +1,90 @@
+namespace bloody_browser
+
+@derive(Copy)
+@repr(C)
+struct Point { x: f64, y: f64 }
+
+extern service Popup {
+    @objc_class("NSMenuItem") fn item_class() -> Obj
+    @objc("initWithTitle:action:keyEquivalent:")
+    fn init_item(item: Obj, title: Obj, action: Option<Obj>, key: Obj) -> Obj
+    @objc("separatorItem") fn separator(cls: Obj) -> Obj
+    @objc("addItem:") fn add(menu: Obj, item: Obj)
+    @objc("setAutoenablesItems:") fn automatic(menu: Obj, enabled: bool)
+    @objc("setTarget:") fn target(item: Obj, receiver: Obj)
+    @objc("setTag:") fn assign(item: Obj, tag: i64)
+    @objc("tag") fn tag(item: Obj) -> i64
+    @objc("representedObject") fn chosen(receiver: Obj) -> Option<Obj>
+    @objc("indexOfItemWithTag:") fn find(menu: Obj, tag: i64) -> i64
+    @objc("performActionForItemAtIndex:") fn invoke(menu: Obj, index: i64)
+    @objc("popUpMenuPositioningItem:atLocation:inView:")
+    fn show(menu: Obj, item: Option<Obj>, move point: Point, anchor: Obj) -> bool
+}
+
+// AppKit sends the chosen item to the receiver while tracking the menu.
+// Both are scoped to one opening, with no browser state in Objective-C.
+fn menu_receiver() -> Obj needs { Cocoa, Popup } {
+    let item = Cocoa.allocate(Popup.item_class())
+    return Popup.init_item(item, native(""), .None, native(""))
+}
+
+fn options_menu(profile: u64, url: str, receiver: Obj) -> Obj needs { Cocoa, Popup } {
+    let menu = Cocoa.create(Cocoa.menu_class())
+    Popup.automatic(menu, false)
+    let selected = Cocoa.selector(c"setRepresentedObject:")
+    let choices = profile_menu(profile, url)
+    for choice in choices {
+        if choice.action == 0 {
+            Popup.add(menu, Popup.separator(Popup.item_class()))
+            continue
+        }
+        let item = Cocoa.command(menu, native(choice.label), .Some(selected), native(""))
+        Popup.target(item, receiver)
+        Popup.assign(item, choice.action.to_i64())
+        Cocoa.enable(item, choice.enabled)
+        if choice.checked { Cocoa.set_state(item, 1) }
+    }
+    menu
+}
+
+fn show_options(mut b: Browser) needs { Cocoa, Kit, Popup } {
+    let web = current(b)
+    let url = location(web)
+    let title = page_title(web)
+    let receiver = menu_receiver()
+    defer Cocoa.release(receiver)
+    let menu = options_menu(b.profile, url, receiver)
+    defer Cocoa.release(menu)
+    let point = Point { x: 0.0, y: 0.0 }
+    if !Popup.show(menu, .None, move point, b.ui.options) { return }
+    let .Some(item) = Popup.chosen(receiver) else { return }
+    let action = Popup.tag(item).to_u64()
+    let destination = profile_choose(b.profile, action, url, title)
+    if destination != "" { navigate(mut b, destination) }
+    if action == 1 { show_star(b) }
+    if action >= 2 && action <= 5 {
+        Cocoa.hint(b.ui.address, native(profile_hint(b.profile)))
+    }
+    if action == 6 || action == 7 {
+        let _ = Kit.html(b.home, native(profile_home(b.profile)), .None)
+    }
+}
+
+fn toggle_saved(mut b: Browser) needs { Cocoa, Kit } {
+    let web = current(b)
+    let url = location(web)
+    if !is_web(url) { return }
+    let _ = profile_choose(b.profile, 1, url, page_title(web))
+    show_star(b)
+}
+
+fn show_star(b: Browser) needs { Cocoa } {
+    let url = b.tabs[b.active].url
+    let valid = is_web(url)
+    let saved = valid && profile_saved(b.profile, url)
+    let glyph = if saved { "★" } else { "☆" }
+    let hint = if saved { "Remove bookmark" } else { "Bookmark this page" }
+    Cocoa.enable(b.ui.star, valid)
+    Cocoa.title(b.ui.star, native(glyph))
+    Cocoa.tooltip(b.ui.star, native("$hint (Command+D)"))
+}

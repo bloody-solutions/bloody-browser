@@ -1,10 +1,15 @@
 Package {
     name: "bloody_browser"
+    version: "0.2.0-rc.1"
     src: "."
     entry: "bloody_browser.main"
     toolchain: "0.0.30"
     ffi: Ffi {
         symbols: [
+            "NSMenuItem", "addItem:", "initWithTitle:action:keyEquivalent:",
+            "indexOfItemWithTag:", "performActionForItemAtIndex:",
+            "popUpMenuPositioningItem:atLocation:inView:", "representedObject",
+            "separatorItem", "setAutoenablesItems:", "setEnabled:", "setTag:", "setTarget:", "setToolTip:", "tag",
             "@indirect", "NSApplication", "NSButton", "NSDate", "NSMenu", "NSObject",
             "NSPopUpButton", "NSProcessInfo", "NSString", "NSTextField", "NSURL",
             "NSURLRequest", "NSWindow", "URL", "URLWithString:", "UTF8String", "WKWebView",

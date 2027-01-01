@@ -20,12 +20,14 @@ fn navigate(mut b: Browser, url: str) needs { Cocoa, Kit } {
     let _ = Cocoa.focus(ui.win, web)
     Cocoa.set_text(ui.address, native(url))
     b.tabs[pos].url = url.clone()
+    show_star(b)
     let _ = Kit.load(web, Kit.request(Cocoa.request_class(), target))
 }
 
 fn submit(mut b: Browser) needs { Cocoa, Kit } {
     let text = plain(Cocoa.text(b.ui.address))
-    navigate(mut b, resolve(text))
+    let target = profile_url(b.profile, text)
+    navigate(mut b, target)
 }
 
 fn title_for(web: Obj, url: str) -> str needs { Cocoa, Kit } {
@@ -42,6 +44,7 @@ fn update_location(mut b: Browser) needs { Cocoa, Kit } {
     let url = location(web)
     if url != "" && url != b.tabs[pos].url {
         b.tabs[pos].url = url.clone()
+        show_star(b)
         // Never overwrite in-progress edits when WebKit follows a redirect.
         if Cocoa.editor(b.ui.address) is .None {
             Cocoa.set_text(b.ui.address, native(url))
@@ -67,10 +70,12 @@ fn escape(mut b: Browser) needs { Cocoa, Kit } {
     }
 }
 
-fn buttons(mut b: Browser) needs { Cocoa, Kit } {
+fn buttons(mut b: Browser) needs { Cocoa, Kit, Popup } {
     let ui = b.ui
     let choice = Cocoa.index(ui.chooser)
     if choice >= 0 { switch_tab(mut b, choice.to_u64()) }
+    if clicked(ui.star) { toggle_saved(mut b) }
+    if clicked(ui.options) { show_options(mut b) }
     if clicked(ui.plus) { new_tab(mut b) }
     if clicked(ui.close) { close_tab(mut b) }
     if clicked(ui.go) { submit(mut b) }

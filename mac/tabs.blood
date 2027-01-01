@@ -5,7 +5,7 @@ struct Tab {
 }
 
 struct Browser {
-    ui: Controls, policy: Obj, home: Obj, tabs: Vec<Tab>, closed: Vec<str>,
+    ui: Controls, profile: u64, policy: Obj, home: Obj, tabs: Vec<Tab>, closed: Vec<str>,
     active: u64, serial: u64, done: bool
 }
 
@@ -25,6 +25,7 @@ fn show_tab(mut b: Browser, pos: u64) needs { Cocoa } {
     Cocoa.title(ui.win, native("${b.tabs[pos].title} - Bloody Browser"))
     let _ = Cocoa.focus(ui.win, web)
     Cocoa.set_text(ui.address, native(b.tabs[pos].url))
+    show_star(b)
     if b.tabs[pos].web is .None { focus_bar(ui) }
 }
 

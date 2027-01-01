@@ -2,7 +2,7 @@ namespace bloody_browser
 
 @derive(Copy)
 struct Controls {
-    win: Obj, root: Obj, chooser: Obj, address: Obj,
+    win: Obj, root: Obj, chooser: Obj, address: Obj, options: Obj, star: Obj,
     back: Obj, forward: Obj, reload: Obj, go: Obj, plus: Obj, close: Obj
 }
 
@@ -41,7 +41,7 @@ fn button(root: Obj, name: str, x: f64, y: f64, w: f64, mask: u64) -> Obj needs 
     btn
 }
 
-fn controls(app: Obj) -> Controls needs { Cocoa } {
+fn controls(app: Obj, profile: u64) -> Controls needs { Cocoa } {
     let rect = frame(0.0, 0.0, 1160.0, 760.0)
     let win = Cocoa.window(Cocoa.allocate(Cocoa.window_class()), move rect, 15, 2, false)
     let size = Size { width: 580.0, height: 320.0 }
@@ -50,11 +50,11 @@ fn controls(app: Obj) -> Controls needs { Cocoa } {
     Cocoa.title(win, native("New Tab - Bloody Browser"))
     Cocoa.center(win)
     let root = Cocoa.content(win)
-    let field = frame(204.0, 692.0, 886.0, 26.0)
+    let field = frame(204.0, 692.0, 842.0, 26.0)
     let address = Cocoa.framed(Cocoa.allocate(Cocoa.field_class()), move field)
-    Cocoa.hint(address, native("Search DuckDuckGo or enter an address"))
+    Cocoa.hint(address, native(profile_hint(profile)))
     attach(root, address, 10)
-    let tabs = frame(9.0, 722.0, 941.0, 30.0)
+    let tabs = frame(9.0, 722.0, 853.0, 30.0)
     let chooser = Cocoa.popup(Cocoa.allocate(Cocoa.popup_class()), move tabs, false)
     attach(root, chooser, 10)
     let ui = Controls {
@@ -62,10 +62,13 @@ fn controls(app: Obj) -> Controls needs { Cocoa } {
         back: button(root, "Back", 7.0, 689.0, 60.0, 8),
         forward: button(root, "Next", 67.0, 689.0, 60.0, 8),
         reload: button(root, "Reload", 127.0, 689.0, 74.0, 8),
+        star: button(root, "☆", 1047.0, 689.0, 44.0, 9),
         go: button(root, "Go", 1093.0, 689.0, 60.0, 9),
+        options: button(root, "Menu", 867.0, 722.0, 88.0, 9),
         plus: button(root, "New Tab", 955.0, 722.0, 97.0, 9),
         close: button(root, "Close Tab", 1052.0, 722.0, 101.0, 9)
     }
+    Cocoa.tooltip(ui.options, native("Bookmarks and preferences (Command+,)"))
     Cocoa.show(win, app)
     ui
 }
