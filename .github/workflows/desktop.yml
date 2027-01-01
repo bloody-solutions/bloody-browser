@@ -1,75 +1,87 @@
 name: Desktop
 on:
   push:
-    branches: [main]
+    branches: [main, blood]
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
-
 concurrency:
   group: desktop-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
+  checks:
+    uses: bloody-solutions/.github/.github/workflows/blood.yml@357cd0dec71b4e43fe01235b5e11a9a78c92e656
+    with:
+      target: check
+      parallel: true
+
   linux:
     runs-on: ubuntu-22.04
     timeout-minutes: 12
+    env:
+      WEBKIT_DISABLE_COMPOSITING_MODE: "1"
     steps:
-      - uses: actions/checkout@v6
-      - run: make check
-      - name: Install desktop and test dependencies
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev libjson-glib-dev libgtk-3-dev xvfb xauth x11-utils libxtst6 librsvg2-common
-      - run: make -j2
-      - name: Compare first and repeat launches with Chrome
-        run: |
-          lscpu | grep "Model name"
-          xvfb-run -a make compare
-        env:
-          WEBKIT_DISABLE_COMPOSITING_MODE: "1"
-      - name: Navigate local test pages in WebKitGTK
-        run: make smoke
-        env:
-          WEBKIT_DISABLE_COMPOSITING_MODE: "1"
-      - name: Time Ctrl+T from a loaded local page
-        run: xvfb-run -a python3 tests/benchmark.py
-        env:
-          WEBKIT_DISABLE_COMPOSITING_MODE: "1"
-      - run: tar -C build -czf bloody-browser-linux-x64.tar.gz bloody-browser ui
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: anomalyco/blood/.github/actions/setup-blood@c28f09053cb2fdabfd3bd6ee6aa8222ad3614309
+      - run: |
+          sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 update -qq
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev xvfb xauth xdotool
+      - run: make
+      - run: make smoke
+      - run: make compare
+      - run: tar -C build -czf bloody-browser-linux-x64.tar.gz bloody-browser
       - uses: actions/upload-artifact@v6
         with:
           name: linux-x64
           path: bloody-browser-linux-x64.tar.gz
 
   macos:
-    runs-on: macos-15-intel
-    timeout-minutes: 10
+    runs-on: macos-15
+    timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v6
-      - run: sh macos/build.sh
-      - name: Launch the app and check website isolation
-        run: python3 tests/launch.py "build/Bloody Browser.app/Contents/MacOS/BloodyBrowser"
-      - run: ditto -c -k --keepParent "build/Bloody Browser.app" "bloody-browser-macos-universal.zip"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: anomalyco/blood/.github/actions/setup-blood@c28f09053cb2fdabfd3bd6ee6aa8222ad3614309
+      - run: make
+      - run: make smoke
+      - run: tar -C build -czf bloody-browser-macos-arm64.tar.gz bloody-browser
       - uses: actions/upload-artifact@v6
         with:
-          name: macos-universal
-          path: bloody-browser-macos-*.zip
+          name: macos-arm64
+          path: bloody-browser-macos-arm64.tar.gz
 
   windows:
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          dotnet-version: '10.0.x'
-      - run: dotnet publish windows/BloodyBrowser.csproj -c Release -r win-x64 --self-contained false -o build
-      - name: Launch the app and check website isolation
-        run: python tests/launch.py build/BloodyBrowser.exe
+          persist-credentials: false
+      - name: Install Blood 0.0.30 for x64
+        run: |
+          $url = 'https://github.com/anomalyco/blood/releases/download/v0.0.30/blood-0.0.30-windows-x86_64.zip'
+          curl.exe -fsSL --retry 3 $url -o "$env:RUNNER_TEMP\blood.zip"
+          $hash = (Get-FileHash "$env:RUNNER_TEMP\blood.zip").Hash
+          if ($hash -ne 'cd2afe5aeeb4a63d72cf7800b27bb349a99b069ddbae7592852778dbf9fddbec') { throw 'Checksum mismatch' }
+          Expand-Archive "$env:RUNNER_TEMP\blood.zip" "$env:RUNNER_TEMP\blood"
+          (Get-ChildItem "$env:RUNNER_TEMP\blood" -Recurse -Filter blood.exe).DirectoryName >> $env:GITHUB_PATH
+      - name: Build Blood and stage the WebView2 loader
+        shell: bash
+        run: |
+          make PLATFORM=win
+          nuget install Microsoft.Web.WebView2 -Version 1.0.3856.49 -ExcludeVersion -OutputDirectory build/deps
+          cp build/deps/Microsoft.Web.WebView2/runtimes/win-x64/native/WebView2Loader.dll build/
+      - run: make PLATFORM=win smoke
+        shell: bash
       - uses: actions/upload-artifact@v6
         with:
           name: windows-x64
-          path: build/
+          path: |
+            build/BloodyBrowser.exe
+            build/WebView2Loader.dll
