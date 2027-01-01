@@ -6,7 +6,7 @@ A small desktop browser written in Blood 0.0.30. Native controls talk directly t
 
 Choose a successful run and download the artifact for your platform. GitHub requires sign-in for test builds. Unpack both the download and the versioned archive inside it. The Mac app is locally signed without Apple notarisation. The Windows build is unsigned.
 
-On one Linux CI runner, a local page title appeared in **232.8 ms** at the median of five repeat launches. Chrome took **306.7 ms** on the same machine. [Method, versions and all samples](BENCHMARK.md)
+On one Linux CI runner, a local page title appeared in **231.9 ms** at the median of five repeat launches. Chrome took **294.9 ms** on the same machine. [Method, versions and all samples](BENCHMARK.md)
 
 ## How it works
 
@@ -41,7 +41,7 @@ The public interface is the desktop application. There is no library API. Launch
 | Target | Build host used in CI | Engine |
 | --- | --- | --- |
 | Linux x64 | Ubuntu 22.04 x64 | WebKitGTK 4.1 |
-| macOS 15+ arm64 | macOS 15 arm64 | WKWebView |
+| macOS 15+ arm64 | macOS 26 arm64 with a 15.0 deployment target | WKWebView |
 | Windows x64 | GitHub windows-latest x64 | WebView2 Evergreen |
 
 ## Build and run
@@ -63,7 +63,7 @@ make
 Install Xcode Command Line Tools. The bundle uses the macOS app sandbox and permits outgoing connections.
 
 ```sh
-make bundle
+MACOSX_DEPLOYMENT_TARGET=15.0 make bundle
 open "build/Bloody Browser.app"
 ```
 
