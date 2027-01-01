@@ -1,0 +1,6 @@
+/build/
+windows/bin/
+windows/obj/
+.vs/
+.DS_Store
+__pycache__/
