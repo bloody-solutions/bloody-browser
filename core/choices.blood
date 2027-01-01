@@ -1,0 +1,74 @@
+namespace bloody_browser
+
+pub struct Choice { action: u64, label: str, checked: bool, enabled: bool }
+
+fn option(action: u64, label: str, checked: bool, enabled: bool) -> Choice {
+    Choice { action, label: label.clone(), checked, enabled }
+}
+
+fn saved_index(p: Profile, url: str) -> u64 {
+    for i in 0u64..p.saved.len() {
+        if p.saved[i].url == url { return i }
+    }
+    p.saved.len()
+}
+
+pub fn profile_saved(id: u64, url: str) -> bool {
+    if url == "" { return false }
+    std.hot.try_with_box<ProfileVault, bool>(id, |v: ProfileVault| -> bool {
+        saved_index(v.data, url) < v.data.saved.len()
+    }) ?? false
+}
+
+fn can_add(p: Profile, url: str) -> bool {
+    p.saved.len() < 128 && url.len <= 8192 && is_web(url)
+}
+
+pub fn profile_menu(id: u64, url: str) -> Vec<Choice> {
+    let p = read_profile(id)
+    let saved = saved_index(p, url) < p.saved.len()
+    let label = if saved { "Remove bookmark" }
+        else if p.saved.len() == 128 { "Bookmarks full" } else { "Bookmark this page" }
+    let items = Vec.new<Choice>()
+    items.push(option(1, label, saved, saved || can_add(p, url)))
+    items.push(option(0, "", false, false))
+    for i in 0u64..4 {
+        items.push(option(2 + i, "Search with ${engine_name(i)}", p.engine == i, true))
+    }
+    items.push(option(0, "", false, false))
+    items.push(option(6, "Show quick links", p.quick, true))
+    items.push(option(7, "Show artwork", p.art, true))
+    items.push(option(0, "", false, false))
+    if p.saved.is_empty() { items.push(option(8, "No bookmarks yet", false, false)) }
+    for i in 0u64..p.saved.len() {
+        let j = p.saved.len() - i - 1
+        let mark = p.saved[j].clone()
+        let site = std.url.parse(mark.url) ?? continue
+        let label_text = if mark.title == "" { clean_title(mark.url) }
+            else { "${site.host}  ·  ${mark.title}" }
+        items.push(option(10 + j, label_text, mark.url == url, true))
+    }
+    items
+}
+
+// Only the native menu and keyboard shortcuts can issue these actions.
+pub fn profile_choose(id: u64, action: u64, url: str, title: str) -> str {
+    let p = read_profile(id)
+    if action >= 10 {
+        let i = action - 10
+        if i < p.saved.len() && is_web(p.saved[i].url) { return p.saved[i].url.clone() }
+        return ""
+    }
+    if action == 1 {
+        let i = saved_index(p, url)
+        if i < p.saved.len() { let _ = p.saved.try_remove(i) }
+        else if can_add(p, url) {
+            p.saved.push(Bookmark { url: url.clone(), title: clean_title(title) })
+        } else { return "" }
+    } else if action >= 2 && action <= 5 { p.engine = action - 2 }
+    else if action == 6 { p.quick = !p.quick }
+    else if action == 7 { p.art = !p.art }
+    else { return "" }
+    replace_profile(id, p)
+    ""
+}

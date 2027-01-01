@@ -1,16 +1,18 @@
 namespace bloody_browser
 
 /// Resolve typed input once. An empty result means refuse navigation.
-pub fn resolve(input: str) -> str {
+pub fn resolve(input: str) -> str { resolve_with(input, 0) }
+
+fn resolve_with(input: str, engine: u64) -> str {
     let text = std.text.trim_view(input)
     if text.len == 0 || text.starts_with("/") || text.starts_with("~/")
         || text.starts_with("./") || text.starts_with("../") { return "" }
-    address_destination(text, true)
+    address_destination(text, true, engine)
 }
 
 /// For engine callbacks and restored tabs. Never guess a scheme or perform a search.
 pub fn is_web(url: str) -> bool {
-    address_destination(url, false) != ""
+    address_destination(url, false, 0) != ""
 }
 
 priv fn web_prefix(bytes: [u8]) -> u64 {
@@ -19,7 +21,7 @@ priv fn web_prefix(bytes: [u8]) -> u64 {
     0
 }
 
-priv fn address_destination(text: str, guess: bool) -> str {
+priv fn address_destination(text: str, guess: bool, engine: u64) -> str {
     let start = web_prefix(text)
     if start == 0 && !guess { return "" }
     let end = text.len
@@ -45,7 +47,7 @@ priv fn address_destination(text: str, guess: bool) -> str {
         let is_local = std.bytes.eq_ignore_ascii_case(text, 0, host_end, "localhost")
         if space < end || !(dotted || is_local || text.starts_with("[")) {
             if colon < space { return "" }
-            let result = "https://duckduckgo.com/?q="
+            let result = search_prefix(engine)
             std.url.encode_component(mut result, text)
             return result
         }

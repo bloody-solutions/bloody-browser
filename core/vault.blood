@@ -1,0 +1,57 @@
+namespace bloody_browser
+
+// All callbacks use an opaque, thread-pinned handle owned by the UI thread.
+priv struct ProfileVault {
+    folder: str, data: Profile, original: Option<str>, dirty: bool, writable: bool
+}
+
+priv fn keep_vault(move state: ProfileVault) -> u64 {
+    match std.hot.try_box_new<ProfileVault>(move state) {
+        .Ok(id) => id,
+        .Err(_) => 0,
+    }
+}
+
+pub fn open_profile(smoke: bool) -> u64 needs { std.sys.Fs, std.sys.Env } {
+    let dir = if smoke { "" } else { profile_folder() }
+    let state = load_vault(dir)
+    if smoke { state.writable = true }
+    keep_vault(move state)
+}
+
+pub fn read_profile(id: u64) -> Profile {
+    std.hot.try_with_box<ProfileVault, Profile>(id, |v: ProfileVault| -> Profile {
+        v.data.clone()
+    }) ?? default_profile()
+}
+
+pub fn profile_engine(id: u64) -> u64 {
+    std.hot.try_with_box<ProfileVault, u64>(id, |v: ProfileVault| -> u64 {
+        v.data.engine
+    }) ?? 0
+}
+
+pub fn replace_profile(id: u64, p: Profile) {
+    let _ = std.hot.try_with_box_mut<ProfileVault, bool>(id, |mut v: ProfileVault| -> bool {
+        v.data = p.clone()
+        v.dirty = true
+        true
+    })
+}
+
+// A clean event does no encoding or file IO. Retry failed saves on the next edit.
+pub fn flush_profile(id: u64) -> bool needs { std.sys.Fs } {
+    let .Some(state) = std.hot.try_box_take<ProfileVault>(id) else { return false }
+    let ok = true
+    if state.dirty {
+        state.dirty = false
+        ok = save_vault(mut state)
+    }
+    if std.hot.try_box_put<ProfileVault>(id, move state) is .Some(_) { return false }
+    ok
+}
+
+pub fn close_profile(id: u64) needs { std.sys.Fs } {
+    let _ = flush_profile(id)
+    let _ = std.hot.try_box_drop<ProfileVault>(id)
+}

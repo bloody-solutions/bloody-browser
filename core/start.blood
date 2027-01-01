@@ -1,7 +1,9 @@
 namespace bloody_browser
 
 // All artwork is inline. Opening a new tab never contacts a website.
-pub fn start_page() -> str {
+pub fn start_page() -> str { new_tab_page(true, true) }
+
+fn new_tab_page(quick: bool, art: bool) -> str {
     let html = r#"<!doctype html>
 <html lang="en"><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'">
@@ -29,15 +31,23 @@ footer{position:fixed;bottom:0;width:100%;pointer-events:none}
 footer svg{display:block;width:100%;height:clamp(145px,36vh,460px)}
 </style>
 <main><header>"#
+    if !art { html.push("<style>main{margin:0}</style>") }
     html.push(mark())
     html.push(r#"<h1>Bloody Browser</h1></header>
-<p>Type a search or web address in the bar above.</p>
-<nav aria-label="Shortcuts">
+<p>Type a search or web address in the bar above.</p>"#)
+    if quick {
+        html.push(r#"<nav aria-label="Shortcuts">
 <a href="https://github.com/bloody-solutions"><b>B</b>Bloody Solutions</a>
 <a href="https://github.com/"><b>GH</b>GitHub</a>
 <a href="https://en.wikipedia.org/"><b>W</b>Wikipedia</a>
-</nav></main><footer aria-hidden="true">"#)
-    html.push(horizon())
-    html.push("</footer></html>")
+</nav>"#)
+    }
+    html.push("</main>")
+    if art {
+        html.push("<footer aria-hidden='true'>")
+        html.push(horizon())
+        html.push("</footer>")
+    }
+    html.push("</html>")
     html
 }

@@ -1,0 +1,62 @@
+namespace bloody_browser
+
+@derive(std.Json, std.Eq)
+@std.Json(deny_unknown_fields: true)
+pub struct Bookmark { url: str, title: str }
+
+@derive(std.Json, std.Eq)
+@std.Json(deny_unknown_fields: true)
+pub struct Profile { engine: u64, quick: bool, art: bool, saved: Vec<Bookmark> }
+
+pub fn default_profile() -> Profile {
+    Profile { engine: 0, quick: true, art: true, saved: [] }
+}
+
+pub fn encode_profile(p: Profile) -> str { std.json.encode(p) }
+
+pub fn decode_profile(input: str) -> Option<Profile> {
+    let p = std.json.decode<Profile>(input) ?? return .None
+    if p.engine > 3 || p.saved.len() > 128 { return .None }
+    for i in 0u64..p.saved.len() {
+        let item = p.saved[i].clone()
+        if item.url.len > 8192 || !is_web(item.url) || item.title.len > 96 { return .None }
+        if clean_title(item.title) != item.title { return .None }
+        for j in 0u64..i {
+            if item.url == p.saved[j].url { return .None }
+        }
+    }
+    .Some(p)
+}
+
+fn clean_title(text: str) -> str {
+    let end = if text.len > 96 { std.text.floor_char_boundary(text, 96) } else { text.len }
+    let label = std.text.escape_term_hazards(text[0..end])
+    if label.len <= 96 { return label }
+    label[0..std.text.floor_char_boundary(label, 96)].clone()
+}
+
+fn engine_name(engine: u64) -> str {
+    match engine { 1 => "Google", 2 => "Brave", 3 => "Bing", _ => "DuckDuckGo" }
+}
+
+fn search_prefix(engine: u64) -> str {
+    match engine {
+        1 => "https://www.google.com/search?q=",
+        2 => "https://search.brave.com/search?q=",
+        3 => "https://www.bing.com/search?q=",
+        _ => "https://duckduckgo.com/?q=",
+    }
+}
+
+pub fn profile_hint(id: u64) -> str {
+    "Search ${engine_name(profile_engine(id))} or enter an address"
+}
+
+pub fn profile_url(id: u64, input: str) -> str {
+    resolve_with(input, profile_engine(id))
+}
+
+pub fn profile_home(id: u64) -> str {
+    let p = read_profile(id)
+    new_tab_page(p.quick, p.art)
+}

@@ -1,0 +1,67 @@
+namespace bloody_browser
+
+test "search preferences affect queries only" {
+    for (engine, prefix) in [
+        (0u64, "https://duckduckgo.com/?q="), (1u64, "https://www.google.com/search?q="),
+        (2u64, "https://search.brave.com/search?q="), (3u64, "https://www.bing.com/search?q="),
+    ] {
+        assert resolve_with("a & b", engine) == "${prefix}a%20%26%20b"
+        assert resolve_with("duckduckgo.com/?q=abc", engine) == "https://duckduckgo.com/?q=abc"
+        assert resolve_with("javascript:alert(1)", engine) == ""
+    }
+}
+
+test "saved pages reopen in reverse order and can be removed" {
+    provide { std.sys.MemFs, std.sys.Env.Test } {
+        let id = open_profile(true)
+        defer close_profile(id)
+        let a = "https://example.org/a"
+        let b = "https://example.org/b"
+        let _ = profile_choose(id, 1, a, "A")
+        let _ = profile_choose(id, 1, b, "B")
+        let items = profile_menu(id, a)
+        assert profile_choose(id, items[items.len() - 2].action, "", "") == b
+        assert profile_choose(id, items[items.len() - 1].action, "", "") == a
+        assert profile_saved(id, a)
+        let _ = profile_choose(id, 1, a, "Renamed")
+        assert !profile_saved(id, a)
+        assert profile_saved(id, b)
+        assert profile_choose(id, 11, "", "") == ""
+        assert profile_choose(id, 10, "", "") == b
+    }
+}
+
+test "profile rejects unsupported data, malformed bookmarks and duplicate URLs" {
+    assert decode_profile("[]") is .None
+    let p = default_profile()
+    p.engine = 9
+    assert decode_profile(encode_profile(p)) is .None
+    p.engine = 0
+    p.saved.push(Bookmark { url: "file:///tmp/private", title: "Secret" })
+    assert decode_profile(encode_profile(p)) is .None
+    p.saved[0].url = "https://example.org/"
+    assert decode_profile(encode_profile(p)) == .Some(p.clone())
+    p.saved.push(Bookmark { url: "https://example.org/", title: "Duplicate" })
+    assert decode_profile(encode_profile(p)) is .None
+}
+
+test "new tab preferences and saved page titles stay separate" {
+    provide { std.sys.MemFs, std.sys.Env.Test } {
+        let id = open_profile(true)
+        defer close_profile(id)
+        assert profile_home(id) == start_page()
+        let _ = profile_choose(id, 1, "about:blank", "Skip")
+        assert read_profile(id).saved.is_empty()
+        let _ = profile_choose(id, 1, "https://example.org/", "<script>\n\0test")
+        assert !read_profile(id).saved[0].title.contains("\n")
+        assert profile_home(id) == start_page()
+        let _ = profile_choose(id, 6, "", "")
+        assert !profile_home(id).contains("<nav")
+        assert profile_home(id).contains("<footer")
+        let _ = profile_choose(id, 7, "", "")
+        assert !profile_home(id).contains("<footer")
+        let _ = profile_choose(id, 4, "", "")
+        assert profile_hint(id).contains("Brave")
+        assert profile_url(id, "hello") == "https://search.brave.com/search?q=hello"
+    }
+}

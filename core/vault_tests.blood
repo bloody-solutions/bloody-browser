@@ -1,0 +1,85 @@
+namespace bloody_browser
+
+test "smoke sessions ignore saved settings and never change them" {
+    provide { std.sys.MemFs, std.sys.Env.Test } {
+        std.sys.Env.Test.set("HOME", "/user")
+        std.sys.Env.Test.set("XDG_CONFIG_HOME", "/settings")
+        std.sys.Env.Test.set("LOCALAPPDATA", "C:\\User\\Local")
+        let id = open_profile(false)
+        let p = default_profile()
+        p.engine = 3
+        replace_profile(id, p)
+        assert flush_profile(id)
+        close_profile(id)
+        let smoke = open_profile(true)
+        assert read_profile(smoke) == default_profile()
+        p.engine = 2
+        replace_profile(smoke, p)
+        assert flush_profile(smoke)
+        close_profile(smoke)
+        let next = open_profile(false)
+        assert profile_engine(next) == 3
+        close_profile(next)
+    }
+}
+
+test "clean events cost no file writes and edits survive a restart" {
+    provide { std.sys.MemFs } {
+        let id = keep_vault(load_vault("/profile"))
+        assert id != 0
+        assert flush_profile(id)
+        let exists = std.sys.Fs.exists("/profile")?
+        assert !exists
+        let p = read_profile(id)
+        p.engine = 2
+        p.quick = false
+        p.saved.push(Bookmark { url: "https://example.org/", title: "Éire" })
+        assert read_profile(id) == default_profile()
+        replace_profile(id, p)
+        p.engine = 3
+        assert profile_engine(id) == 2
+        assert flush_profile(id)
+        replace_profile(id, p)
+        close_profile(id)
+        assert profile_engine(id) == 0
+        let next = keep_vault(load_vault("/profile"))
+        assert read_profile(next) == p
+        close_profile(next)
+    }
+}
+
+test "an unreadable profile stays untouched while settings still work in memory" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.create_dir("/broken")?
+        let target = profile_path("/broken")
+        std.sys.write_text(target, "broken")?
+        let id = keep_vault(load_vault("/broken"))
+        assert read_profile(id) == default_profile()
+        let p = read_profile(id)
+        p.art = false
+        replace_profile(id, p)
+        assert !flush_profile(id)
+        assert read_profile(id) == p
+        close_profile(id)
+        let raw = std.sys.Fs.read_text(target)?
+        assert raw == "broken"
+    }
+}
+
+test "stale sessions leave a newer profile alone" {
+    provide { std.sys.MemFs } {
+        let a = keep_vault(load_vault("/shared"))
+        let b = keep_vault(load_vault("/shared"))
+        let p = default_profile()
+        p.engine = 1
+        replace_profile(a, p)
+        close_profile(a)
+        p.engine = 3
+        replace_profile(b, p)
+        assert !flush_profile(b)
+        close_profile(b)
+        let next = keep_vault(load_vault("/shared"))
+        assert profile_engine(next) == 1
+        close_profile(next)
+    }
+}
