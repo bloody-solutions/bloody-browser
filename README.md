@@ -1,97 +1,29 @@
 # Bloody Browser
 
-A small desktop browser written in Blood 0.0.30. Native controls talk directly to WebKitGTK on Linux, WKWebView on macOS and WebView2 on Windows. The OS engine handles HTML, CSS, JavaScript and networking.
+A native desktop browser in Blood using the system web engine.
 
-[Builds and test runs](https://github.com/bloody-solutions/bloody-browser/actions/workflows/desktop.yml)
-
-Choose a successful run and download the artifact for your platform. GitHub requires sign-in for test builds. Unpack both the download and the versioned archive inside it. The Mac app is locally signed without Apple notarisation. The Windows build is unsigned.
-
-On one Linux CI runner, a local page title appeared in **231.9 ms** at the median of five repeat launches. Chrome took **294.9 ms** on the same machine. [Method, versions and all samples](BENCHMARK.md)
-
-## How it works
-
-The address bar, tabs, navigation policy, platform bindings, tests and benchmark are Blood. The start page is a static HTML document with inline styles and SVG. It makes no network requests. There is no JavaScript command bridge.
-
-- Bare domains open over HTTPS. Localhost and loopback IPs default to HTTP.
-- Searches default to DuckDuckGo. Credentials and unsupported URL schemes are refused.
-- On Linux and macOS, blank tabs share a single local page. Each visited tab gets its own view.
-- On Linux, passing a URL skips the start page entirely.
-- Windows creates a controller per tab and supports eight open tabs.
-
-## Bookmarks and preferences
-
-Select the star or press Ctrl+D to save or remove the current page. Open **Menu** with Ctrl+, to see bookmarks, newest first. Pick a bookmark to open it. Use Command on macOS.
-
-The same menu lets you choose DuckDuckGo, Google, Brave or Bing and hide the quick links or artwork on new tabs.
-
-The profile keeps up to 128 bookmarks, with a limit of 8,192 bytes per URL. It stores URLs, titles and settings as plain JSON in `profile-v1`. Sites have no access to the menu. Cookies and caches belong to the system web engine.
-
-| Platform | Profile folder |
-| --- | --- |
-| Linux | `$XDG_CONFIG_HOME/bloody-browser` or `~/.config/bloody-browser` |
-| macOS | `~/Library/Application Support/BloodyBrowser` inside the app container |
-| Windows | `%LOCALAPPDATA%\BloodyBrowser` |
-
-If the file is unreadable or has changed since launch, the app leaves it alone and warns on save. Use one instance at a time. Earlier previews stored settings separately. Save your favourite pages again in this version.
+[Architecture · C1 and C2](https://github.com/bloody-solutions/bloody-browser/blob/main/ARCHITECTURE.md) · [Preview builds and CI](https://github.com/bloody-solutions/bloody-browser/actions/workflows/desktop.yml) · [Launch time vs Chrome](BENCHMARK.md) · [Address policy](https://github.com/bloody-solutions/bloody-browser/blob/main/core/address.blood)
 
 ## Preview 0.2.0-rc.1
 
-The public interface is the desktop application. There is no library API. Launch without arguments to open a new tab. On Linux and macOS the first argument can be a URL or a quoted search. All builds accept `--smoke` for a local launch test with a temporary bookmark profile.
+- Downloads require sign-in. Windows builds are unsigned. macOS builds are locally signed without notarisation.
+- The start page is offline. Websites have no command bridge to the app.
+- Bare domains use HTTPS. Loopback defaults to HTTP. Searches default to DuckDuckGo. URLs with credentials are rejected.
+- `profile-v1` stores up to 128 bookmarks in plain text, with 8,192 bytes per URL. Use one instance at a time. External changes block saves.
+- Windows supports eight tabs. No sync, extensions or installer.
 
-| Target | Build host used in CI | Engine |
-| --- | --- | --- |
-| Linux x64 | Ubuntu 22.04 x64 | WebKitGTK 4.1 |
-| macOS 15+ arm64 | macOS 26 arm64 with a 15.0 deployment target | WKWebView |
-| Windows x64 | GitHub windows-latest x64 | WebView2 Evergreen |
+## Build and test
 
-## Build and run
+Install [Blood 0.0.30](https://github.com/anomalyco/blood/releases/tag/v0.0.30), Make and Clang. Linux and macOS accept a URL or quoted search. All targets accept `--smoke` for a temporary profile.
 
-Install [Blood 0.0.30](https://github.com/anomalyco/blood/releases/tag/v0.0.30), Make and a compatible Clang. Run from the repository root.
+| Target | CI host | Engine | Profile folder |
+| --- | --- | --- | --- |
+| Linux x64 | Ubuntu 22.04 | WebKitGTK 4.1 | `$XDG_CONFIG_HOME/bloody-browser` or `~/.config/bloody-browser` |
+| macOS 15+ arm64 | macOS 26 | WKWebView | `~/Library/Application Support/BloodyBrowser` in the app container |
+| Windows x64 | windows-latest | WebView2 Evergreen | `%LOCALAPPDATA%\BloodyBrowser` |
 
-### Linux x64
-
-Use a desktop with WebKitGTK 4.1 and a working WebKit process sandbox. On Ubuntu 22.04 install the dependencies below. Use Clang 16 or newer.
-
-```sh
-sudo apt install build-essential pkg-config libwebkit2gtk-4.1-dev
-make
-./build/bloody-browser https://github.com/bloody-solutions
-```
-
-### macOS 15 or later on Apple Silicon
-
-Install Xcode Command Line Tools. The bundle uses the macOS app sandbox and permits outgoing connections.
-
-```sh
-MACOSX_DEPLOYMENT_TARGET=15.0 make bundle
-open "build/Bloody Browser.app"
-```
-
-### Windows x64
-
-Use Git Bash with GNU Make, LLVM, Visual Studio's C++ build tools, the Windows SDK, NuGet and Microsoft's WebView2 Evergreen Runtime.
-
-```sh
-make PLATFORM=win
-nuget install Microsoft.Web.WebView2 -Version 1.0.3856.49 -ExcludeVersion -OutputDirectory build/deps
-cp build/deps/Microsoft.Web.WebView2/runtimes/win-x64/native/WebView2Loader.dll build/
-./build/BloodyBrowser.exe
-```
-
-Keep the loader DLL beside the executable.
-
-## Keyboard
-
-Use Ctrl+L for the address bar, Ctrl+T to open a tab, Ctrl+W to close it and Ctrl+R to reload. On macOS use Command for these. Ctrl+Tab and Ctrl+Shift+Tab cycle tabs on all three platforms. Alt+Left and Alt+Right navigate history. Use Option on macOS.
-
-## Checks
-
-- `make -j2 check` on Linux runs native tests, checks file lengths, builds the benchmark and emits LLVM IR for all three platforms.
-- `make smoke` opens the actual browser and checks its local page. On Linux install Xvfb and xauth. On Windows pass `PLATFORM=win`.
-- `make profile-smoke` on Linux uses xdotool and Xvfb to save a local page, relaunch and remove it via Ctrl+D.
-- `make compare` on Linux uses Chrome, xdotool and Xvfb. See [the benchmark](BENCHMARK.md) for the workload.
-- `make archive` packages the smoke-tested build in a Git checkout. Run `make smoke-bundle` first on macOS. Pass `PLATFORM=win` on Windows.
-
-## Preview limits
-
-This preview has no extensions, sync or installer. Reopening closed tabs is currently available on macOS. Keep the system web engine updated.
+- Linux needs Clang 16+, pkg-config, `libwebkit2gtk-4.1-dev` and the WebKit process sandbox. Run `make` then `./build/bloody-browser`.
+- macOS needs Xcode Command Line Tools. Run `MACOSX_DEPLOYMENT_TARGET=15.0 make bundle` for `build/Bloody Browser.app`.
+- Windows needs Git Bash, LLVM, Visual Studio C++ tools, the Windows SDK and NuGet. Run `make PLATFORM=win` and [stage the loader](https://github.com/bloody-solutions/bloody-browser/blob/main/.github/workflows/desktop.yml) beside `build/BloodyBrowser.exe`.
+- Run `make smoke` before `make archive`. Use `make smoke-bundle` on macOS and pass `PLATFORM=win` on Windows.
+- Linux runs `make -j2 check`, `make profile-smoke` and `make compare`. Browser tests need Xvfb and xauth. Profile and comparison tests also need xdotool.
